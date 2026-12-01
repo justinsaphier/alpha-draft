@@ -47,42 +47,42 @@ class SeasonAutoCloseTest {
 
     @Test
     void theMonthClosesOnceItHasEndedAndPricesAreCurrent() {
-        league.join(PLAYER, "Auto Team");
-        league.accept(teams.findByOwnerEmailIgnoreCase(PLAYER).orElseThrow().getId());
-        league.updateSettings("Auto League", 6, null, "2026-12", 30);
-        draft.startDraft();
+        int id = league.create(new LeagueService.Settings("Auto League", 6, null, "2026-12", 30, null)).getId();
+        league.join(id, PLAYER, "Auto Team");
+        league.accept(id, teams.findByLeagueIdAndOwnerEmailIgnoreCase(id, PLAYER).orElseThrow().getId());
+        draft.startDraft(id);
         // With one player, every pick is theirs; let the timer make each one.
-        while (league.league().getStatus() == LeagueStatus.DRAFTING) {
-            DraftPick turn = picks.findFirstByStockIdIsNullOrderByOverallAsc().orElseThrow();
+        while (league.league(id).getStatus() == LeagueStatus.DRAFTING) {
+            DraftPick turn = picks.findFirstByLeagueIdAndStockIdIsNullOrderByOverallAsc(id).orElseThrow();
             turn.setDeadline(Instant.now().minusSeconds(1));
             picks.save(turn);
-            draft.autoPickExpired();
+            draft.autoPickExpired(id);
         }
-        var team = teams.findByOwnerEmailIgnoreCase(PLAYER).orElseThrow();
+        var team = teams.findByLeagueIdAndOwnerEmailIgnoreCase(id, PLAYER).orElseThrow();
         assertEquals(6, calls.rosterTickers(team.getId()).size());
 
         // Season starts on the first of December with the starting prices in place.
         priceEveryStock(LocalDate.of(2026, 11, 16), "100");
-        season.startSeason(); // the first month locks: the player's default calls go in automatically
-        assertEquals(0, league.league().getCurrentMonth());
+        season.startSeason(id); // the first month locks: the player's default calls go in automatically
+        assertEquals(0, league.league(id).getCurrentMonth());
 
         // A price dated inside the month: live points are visible straight away.
         priceEveryStock(LocalDate.of(2026, 12, 20), "110");
-        double livePoints = season.liveBreakdown(team.getId()).stream().mapToDouble(SeasonService.LiveRow::points).sum();
+        double livePoints = season.liveBreakdown(id, team.getId()).stream().mapToDouble(SeasonService.LiveRow::points).sum();
         assertEquals(70.0, livePoints, 1e-6);
 
         // Still December: the month is not over, so nothing closes.
-        assertFalse(season.finalizeIfDue(LocalDate.of(2026, 12, 15)));
+        assertFalse(season.finalizeIfDue(id, LocalDate.of(2026, 12, 15)));
 
         // Month over, but the newest prices are from before the month's last few days: wait for fresh prices.
         LocalDate staleDay = LocalDate.of(2027, 1, 2);
         priceEveryStock(LocalDate.of(2026, 11, 20), "100");
-        assertFalse(season.finalizeIfDue(staleDay), "stale prices do not close the month");
-        assertEquals(0, league.league().getCurrentMonth());
+        assertFalse(season.finalizeIfDue(id, staleDay), "stale prices do not close the month");
+        assertEquals(0, league.league(id).getCurrentMonth());
 
         // Fresh closes at month end: the month closes and the next one goes live.
         priceEveryStock(LocalDate.of(2026, 12, 31), "110");
-        assertTrue(season.finalizeIfDue(staleDay));
-        assertEquals(1, league.league().getCurrentMonth());
+        assertTrue(season.finalizeIfDue(id, staleDay));
+        assertEquals(1, league.league(id).getCurrentMonth());
     }
 }

@@ -7,17 +7,29 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
 
-// A team in the league: a player's team (ownerEmail set) or a bot team (bot = true).
+// A team in one league: a player's team (ownerEmail set) or a bot team (bot = true). A player can
+// have one team in each league.
 @Entity
-@Table(name = "league_teams")
+@Table(name = "league_teams", uniqueConstraints = @UniqueConstraint(columnNames = {"leagueId", "ownerEmail"}))
 public class Team {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private long id;
+
+    // Nullable in the database only so rows from before multiple leagues can be moved over on startup.
+    private Integer leagueId;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "leagueId", insertable = false, updatable = false)
+    private League league;
 
     @Column(nullable = false)
     private String name;
@@ -26,7 +38,6 @@ public class Team {
     private String color;
 
     // The signed-in player who owns the team. Null for bots. Never sent to other players.
-    @Column(unique = true)
     private String ownerEmail;
 
     @Enumerated(EnumType.STRING)
@@ -42,7 +53,9 @@ public class Team {
     protected Team() {
     }
 
-    public Team(String name, String color, String ownerEmail, TeamStatus status, boolean bot, Instant requestedAt) {
+    public Team(int leagueId, String name, String color, String ownerEmail, TeamStatus status, boolean bot,
+                Instant requestedAt) {
+        this.leagueId = leagueId;
         this.name = name;
         this.color = color;
         this.ownerEmail = ownerEmail;
@@ -52,6 +65,8 @@ public class Team {
     }
 
     public long getId() { return id; }
+    public int getLeagueId() { return leagueId == null ? League.LEGACY_ID : leagueId; }
+    public League getLeague() { return league; }
     public String getName() { return name; }
     public String getColor() { return color; }
     public String getOwnerEmail() { return ownerEmail; }

@@ -987,3 +987,133 @@ tr.is-clock {
 .button--danger-solid:hover:not(:disabled) {
   filter: brightness(0.92);
 }
+
+/* Leagues, profiles, trophies -------------------------------------------- */
+
+textarea {
+  padding: 9px 12px;
+  font: inherit;
+  font-size: 0.95rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-h);
+  resize: vertical;
+}
+
+textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--focus);
+}
+
+.text-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--border);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.text-link:hover {
+  color: var(--accent);
+  text-decoration-color: currentColor;
+}
+
+.nav-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  padding-left: clamp(16px, 4vw, 40px);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.nav-bar .nav-tabs {
+  flex: 1;
+  padding-left: 0;
+  border-bottom: 0;
+}
+
+.league-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.league-picker select {
+  max-width: 220px;
+  padding: 6px 10px;
+  font-weight: 600;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.admin-create {
+  margin-bottom: 16px;
+}
+
+.league-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.league-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.league-card .actions {
+  margin-top: auto;
+}
+
+.league-card.is-current {
+  border-color: var(--accent);
+}
+
+.champion {
+  margin: 6px 0 0;
+  color: var(--text-h);
+}
+
+.credentials {
+  margin: 4px 0;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.bio {
+  white-space: pre-wrap;
+}
+
+@media (max-width: 720px) {
+  .nav-bar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 8px 0 0;
+  }
+
+  .league-picker {
+    padding: 0 16px;
+  }
+
+  .nav-bar .nav-tabs {
+    padding: 0 16px;
+  }
+}

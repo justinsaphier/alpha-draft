@@ -13,10 +13,18 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/auth")
 public class AuthController {
 
-    private final AuthService authService;
+    public record ForgotPasswordRequest(String email) {
+    }
 
-    public AuthController(AuthService authService) {
+    public record ResetPasswordRequest(String token, String password) {
+    }
+
+    private final AuthService authService;
+    private final PasswordService passwordService;
+
+    public AuthController(AuthService authService, PasswordService passwordService) {
         this.authService = authService;
+        this.passwordService = passwordService;
     }
 
     @PostMapping("/signup")
@@ -27,6 +35,25 @@ public class AuthController {
     @PostMapping("/signin")
     public ResponseEntity<AuthResponse> signIn(@RequestBody AuthRequest request) {
         return ResponseEntity.ok(authService.signIn(request));
+    }
+
+    // Always 202, whether or not the email has an account.
+    @PostMapping("/forgot-password")
+    public ResponseEntity<Map<String, String>> forgotPassword(@RequestBody ForgotPasswordRequest request) {
+        passwordService.requestReset(request == null ? null : request.email());
+        return ResponseEntity.accepted().body(Map.of("message",
+                "If that email has an account, a reset link is on its way. It works for 30 minutes."));
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<Void> resetPassword(@RequestBody ResetPasswordRequest request) {
+        passwordService.resetPassword(request == null ? null : request.token(), request == null ? null : request.password());
+        return ResponseEntity.noContent().build();
+    }
+
+    @ExceptionHandler(InvalidResetTokenException.class)
+    public ResponseEntity<Map<String, String>> handleInvalidResetToken(InvalidResetTokenException e) {
+        return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
     }
 
     // Same { "errors": { field: message } } shape the stock endpoints use.

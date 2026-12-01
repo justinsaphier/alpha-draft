@@ -1,15 +1,15 @@
 package com.alphadraft.skeleton.league;
 
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.alphadraft.skeleton.auth.TokenService;
 import com.alphadraft.skeleton.config.SecurityConfig;
 import com.alphadraft.skeleton.model.Role;
 import com.alphadraft.skeleton.model.User;
-import com.alphadraft.skeleton.repository.StockRepository;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,13 +43,7 @@ class AdminLeagueAccessTest {
     private SeasonService season;
 
     @MockitoBean
-    private CallService calls;
-
-    @MockitoBean
-    private StockRepository stocks;
-
-    @MockitoBean
-    private LeagueResetService reset;
+    private LeagueDeletionService deletion;
 
     private String bearer(Role role) {
         return "Bearer " + tokenService.issue(new User(role.name().toLowerCase() + "@example.com", "hash", role));
@@ -57,24 +51,46 @@ class AdminLeagueAccessTest {
 
     @Test
     void aPlayerIsRefusedTheAdminConsole() throws Exception {
-        mockMvc.perform(get("/admin/league").header(HttpHeaders.AUTHORIZATION, bearer(Role.PLAYER)))
+        mockMvc.perform(get("/admin/leagues/1").header(HttpHeaders.AUTHORIZATION, bearer(Role.PLAYER)))
                 .andExpect(status().isForbidden());
     }
 
     @Test
     void aPlayerIsRefusedTheSeasonStart() throws Exception {
-        mockMvc.perform(post("/admin/league/season/start").header(HttpHeaders.AUTHORIZATION, bearer(Role.PLAYER)))
+        mockMvc.perform(post("/admin/leagues/1/season/start").header(HttpHeaders.AUTHORIZATION, bearer(Role.PLAYER)))
                 .andExpect(status().isForbidden());
     }
 
     @Test
     void anAnonymousCallerIsAskedToSignIn() throws Exception {
-        mockMvc.perform(get("/admin/league")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/admin/leagues/1")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aPlayerCannotCreateALeague() throws Exception {
+        mockMvc.perform(post("/admin/leagues").header(HttpHeaders.AUTHORIZATION, bearer(Role.PLAYER))
+                        .contentType("application/json").content("{\"name\":\"Mine\",\"leagueSize\":6,\"firstMonth\":\"2027-01\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aPlayerCannotChangeTheSeasonLength() throws Exception {
+        mockMvc.perform(put("/admin/leagues/1/season-length").header(HttpHeaders.AUTHORIZATION, bearer(Role.PLAYER))
+                        .contentType("application/json").content("{\"months\":6}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void anAdminChangesTheSeasonLength() throws Exception {
+        mockMvc.perform(put("/admin/leagues/1/season-length").header(HttpHeaders.AUTHORIZATION, bearer(Role.ADMIN))
+                        .contentType("application/json").content("{\"months\":6}"))
+                .andExpect(status().isNoContent());
+        verify(league).changeSeasonLength(1, 6);
     }
 
     @Test
     void anAdminReachesTheDraftStart() throws Exception {
-        mockMvc.perform(post("/admin/league/draft/start").header(HttpHeaders.AUTHORIZATION, bearer(Role.ADMIN)))
+        mockMvc.perform(post("/admin/leagues/1/draft/start").header(HttpHeaders.AUTHORIZATION, bearer(Role.ADMIN)))
                 .andExpect(status().isNoContent());
     }
 }

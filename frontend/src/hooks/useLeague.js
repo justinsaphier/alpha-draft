@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getLeague, getStandings } from '../services/leagueService.js';
 
-// The league's summary (status, your team, the teams) and the standings. Pages call refresh()
+// One league's summary (status, your team, the teams) and its standings. Pages call refresh()
 // after anything that changes the league, so the screen never shows stale state.
-function useLeague(token, onUnauthorized) {
+function useLeague(leagueId, token, onUnauthorized) {
   const [summary, setSummary] = useState(null);
   const [standings, setStandings] = useState([]);
   const [error, setError] = useState(null);
@@ -16,7 +16,10 @@ function useLeague(token, onUnauthorized) {
 
   const refresh = useCallback(async () => {
     try {
-      const [nextSummary, nextStandings] = await Promise.all([getLeague(token), getStandings(token)]);
+      const [nextSummary, nextStandings] = await Promise.all([
+        getLeague(leagueId, token),
+        getStandings(leagueId, token),
+      ]);
       setSummary(nextSummary);
       setStandings(nextStandings ?? []);
       setError(null);
@@ -30,7 +33,7 @@ function useLeague(token, onUnauthorized) {
     } finally {
       setIsLoading(false);
     }
-  }, [token]);
+  }, [leagueId, token]);
 
   useEffect(() => {
     refresh();

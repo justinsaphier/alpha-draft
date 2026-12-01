@@ -25,8 +25,10 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 //   POST, PUT, DELETE on /stocks      ADMIN only
 //   GET /prices/**                    any signed-in user
 //   POST /prices/refresh              ADMIN only
-//   /league/**                        any signed-in user (joining, drafting, calls, standings)
-//   /admin/**                         ADMIN only (league decisions, season, prices)
+//   /leagues/**                       any signed-in user (the league list, joining, drafting, calls, standings)
+//   /profile/**, /users/**, /trophies any signed-in user (profiles, password change, trophy table)
+//   /admin/**                         ADMIN only (creating leagues, league decisions, season, prices)
+//   /auth/forgot-password, /auth/reset-password are part of /auth/** (anyone)
 // No token or a bad token -> 401. Signed in without the needed role -> 403.
 @Configuration
 public class SecurityConfig {
@@ -49,7 +51,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/stocks", "/stocks/**").authenticated()
                         .requestMatchers(HttpMethod.GET, "/prices/**").authenticated()
                         .requestMatchers(HttpMethod.POST, "/prices/refresh").hasRole("ADMIN")
-                        .requestMatchers("/league", "/league/**").authenticated()
+                        .requestMatchers("/leagues", "/leagues/**").authenticated()
+                        .requestMatchers("/profile", "/profile/**", "/users/**", "/trophies").authenticated()
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/stocks", "/stocks/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/stocks/**").hasRole("ADMIN")

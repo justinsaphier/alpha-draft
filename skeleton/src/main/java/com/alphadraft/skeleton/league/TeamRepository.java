@@ -7,9 +7,18 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface TeamRepository extends JpaRepository<Team, Long> {
 
-    Optional<Team> findByOwnerEmailIgnoreCase(String ownerEmail);
+    Optional<Team> findByLeagueIdAndOwnerEmailIgnoreCase(int leagueId, String ownerEmail);
 
-    List<Team> findByStatusIn(Collection<TeamStatus> statuses);
+    // Every team a player has, across all leagues.
+    List<Team> findByOwnerEmailIgnoreCaseOrderByRequestedAtDesc(String ownerEmail);
 
-    List<Team> findByStatusOrderByRequestedAtAsc(TeamStatus status);
+    List<Team> findByLeagueIdAndStatusIn(int leagueId, Collection<TeamStatus> statuses);
+
+    List<Team> findByLeagueIdAndStatusOrderByRequestedAtAsc(int leagueId, TeamStatus status);
+
+    List<Team> findByLeagueId(int leagueId);
+
+    long countByLeagueId(int leagueId);
+
+    void deleteByLeagueId(int leagueId);
 }

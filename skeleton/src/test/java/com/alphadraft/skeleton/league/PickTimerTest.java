@@ -32,37 +32,37 @@ class PickTimerTest {
 
     @Test
     void aPickTimeOutsideTheRangeIsRefused() {
-        assertThrows(LeagueException.class, () -> league.updateSettings("Timer", 6, null, "2026-12", 10));
-        assertThrows(LeagueException.class, () -> league.updateSettings("Timer", 6, null, "2026-12", 900));
+        assertThrows(LeagueException.class, () -> league.create(new LeagueService.Settings("Timer", 6, null, "2026-12", 10, null)));
+        assertThrows(LeagueException.class, () -> league.create(new LeagueService.Settings("Timer", 6, null, "2026-12", 900, null)));
     }
 
     @Test
     void anExpiredTurnIsPickedForThePlayerAndTheClockMovesOn() {
-        league.join(PLAYER, "Timer Team");
-        league.accept(teams.findByOwnerEmailIgnoreCase(PLAYER).orElseThrow().getId());
-        league.updateSettings("Timer League", 6, null, "2026-12", 30);
-        draft.startDraft();
+        int id = league.create(new LeagueService.Settings("Timer League", 6, null, "2026-12", 30, null)).getId();
+        league.join(id, PLAYER, "Timer Team");
+        league.accept(id, teams.findByLeagueIdAndOwnerEmailIgnoreCase(id, PLAYER).orElseThrow().getId());
+        draft.startDraft(id);
 
-        DraftPick turn = picks.findFirstByStockIdIsNullOrderByOverallAsc().orElseThrow();
+        DraftPick turn = picks.findFirstByLeagueIdAndStockIdIsNullOrderByOverallAsc(id).orElseThrow();
         assertNotNull(turn.getDeadline(), "a player's turn starts the timer");
         assertTrue(turn.getDeadline().isAfter(Instant.now()));
 
         // Not yet expired: nothing is picked.
-        assertFalse(draft.autoPickExpired());
+        assertFalse(draft.autoPickExpired(id));
 
         // Expire the turn: the league picks for the player.
         turn.setDeadline(Instant.now().minusSeconds(1));
         picks.save(turn);
-        assertTrue(draft.autoPickExpired());
+        assertTrue(draft.autoPickExpired(id));
 
-        DraftPick made = picks.findAllByOrderByOverallAsc().stream()
+        DraftPick made = picks.findByLeagueIdOrderByOverallAsc(id).stream()
                 .filter(p -> p.getOverall() == turn.getOverall()).findFirst().orElseThrow();
         assertNotNull(made.getTicker(), "the expired pick now has a stock");
         assertEquals(turn.getSpotId(), made.getSpotId());
-        assertEquals(LeagueStatus.DRAFTING, league.league().getStatus());
+        assertEquals(LeagueStatus.DRAFTING, league.league(id).getStatus());
 
         // The next turn is the player's again (snake order with one human), and it has its own timer.
-        DraftPick next = picks.findFirstByStockIdIsNullOrderByOverallAsc().orElseThrow();
+        DraftPick next = picks.findFirstByLeagueIdAndStockIdIsNullOrderByOverallAsc(id).orElseThrow();
         assertNotNull(next.getDeadline());
         assertTrue(next.getDeadline().isAfter(Instant.now()));
     }

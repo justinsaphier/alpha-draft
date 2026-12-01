@@ -34,6 +34,28 @@ class AuthControllerTest {
     @MockitoBean
     private AuthService authService;
 
+    @MockitoBean
+    private PasswordService passwordService;
+
+    @Test
+    void forgotPasswordIsOpenAndAnswersTheSameForAnyEmail() throws Exception {
+        mockMvc.perform(post("/auth/forgot-password").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"nobody@example.com\"}"))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.message").exists());
+        org.mockito.Mockito.verify(passwordService).requestReset("nobody@example.com");
+    }
+
+    @Test
+    void aBadResetLinkIsABadRequestWithAMessage() throws Exception {
+        org.mockito.Mockito.doThrow(new InvalidResetTokenException()).when(passwordService).resetPassword(any(), any());
+
+        mockMvc.perform(post("/auth/reset-password").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"nope\",\"password\":\"new password\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("This reset link is invalid or has expired. Ask for a new one."));
+    }
+
     @Test
     void signUpReturnsCreatedWithTokenAndNoPassword() throws Exception {
         when(authService.signUp(any())).thenReturn(new AuthResponse("token-value", "player@example.com", Role.PLAYER));

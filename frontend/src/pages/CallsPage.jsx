@@ -9,9 +9,9 @@ function defaultMonth(summary) {
     case 'PRESEASON':
       return 0;
     case 'IN_SEASON':
-      return Math.min(summary.currentMonth + 1, 2);
+      return Math.min(summary.currentMonth + 1, summary.monthLabels.length - 1);
     case 'COMPLETE':
-      return 2;
+      return summary.monthLabels.length - 1;
     default:
       return 0;
   }
@@ -19,8 +19,8 @@ function defaultMonth(summary) {
 
 // Long or short on each roster stock, plus one 2x pick. Calls for a month are set during the month
 // before it and lock when it starts; a month you do not submit carries over last month's calls.
-function CallsPage({ token, onUnauthorized }) {
-  const { summary, refresh, isLoading } = useLeague(token, onUnauthorized);
+function CallsPage({ leagueId, token, onUnauthorized }) {
+  const { summary, refresh, isLoading } = useLeague(leagueId, token, onUnauthorized);
   const [month, setMonth] = useState(null);
   const [sheet, setSheet] = useState(null);
   const [directions, setDirections] = useState({});
@@ -41,7 +41,7 @@ function CallsPage({ token, onUnauthorized }) {
       return undefined;
     }
     let cancelled = false;
-    getCalls(month, token)
+    getCalls(leagueId, month, token)
       .then((next) => {
         if (cancelled) return;
         setSheet(next);
@@ -186,7 +186,7 @@ function CallsPage({ token, onUnauthorized }) {
               type="button"
               className="button button--primary"
               disabled={isBusy || !levered}
-              onClick={() => run(() => saveCalls(month, directions, levered, token), `Saved. You can change these until ${nextChange} starts.`)}
+              onClick={() => run(() => saveCalls(leagueId, month, directions, levered, token), `Saved. You can change these until ${nextChange} starts.`)}
             >
               Save calls
             </button>

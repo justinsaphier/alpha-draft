@@ -4,12 +4,14 @@ import usePrices from '../hooks/usePrices.js';
 import {
   acceptTeam,
   clearClosePrice,
+  createLeague,
+  deleteLeague,
   finalizeMonth,
   getAdminLeague,
   rejectTeam,
   setClosePrice,
+  setSeasonLength,
   startDraftNow,
-  resetLeague,
   startSeason,
   updateLeagueSettings,
 } from '../services/leagueService.js';
@@ -30,8 +32,151 @@ function nextMonthInput() {
   return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`;
 }
 
-// Everything the admin decides: who joins, when the draft runs, when months close, and prices.
-function AdminPage({ token, onUnauthorized }) {
+// The admin console: create leagues, then run the league chosen at the top of the page.
+function AdminPage({ leagueId, token, onUnauthorized, onLeaguesChanged }) {
+  return (
+    <div className="admin">
+      <CreateLeaguePanel token={token} onCreated={(id) => onLeaguesChanged?.(id)} />
+      {leagueId == null ? (
+        <p className="muted">There are no leagues yet. Create one above.</p>
+      ) : (
+        <LeagueConsole
+          key={leagueId}
+          leagueId={leagueId}
+          token={token}
+          onUnauthorized={onUnauthorized}
+          onDeleted={() => onLeaguesChanged?.(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+// A new league: name, size, first month, season length and pick timer. The draft day can be set later.
+function CreateLeaguePanel({ token, onCreated }) {
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ name: '', leagueSize: 8, firstMonth: nextMonthInput(), seasonMonths: 3, pickSeconds: 90 });
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const created = await createLeague(
+        {
+          name: form.name,
+          leagueSize: Number(form.leagueSize),
+          firstMonth: form.firstMonth,
+          seasonMonths: Number(form.seasonMonths),
+          pickSeconds: Number(form.pickSeconds),
+          draftAt: null,
+        },
+        token,
+      );
+      setForm({ ...form, name: '' });
+      setOpen(false);
+      onCreated(created.id);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!open) {
+    return (
+      <div className="actions admin-create">
+        <button type="button" className="button button--primary" onClick={() => setOpen(true)}>
+          Create a new league
+        </button>
+      </div>
+    );
+  }
+  return (
+    <section className="panel" aria-labelledby="create-title">
+      <h2 id="create-title">Create a league</h2>
+      <form className="stack" onSubmit={submit}>
+        <label className="field">
+          <span>League name</span>
+          <input value={form.name} maxLength={60} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        </label>
+        <div className="field-row">
+          <label className="field">
+            <span>Teams (6–10)</span>
+            <select value={form.leagueSize} onChange={(e) => setForm({ ...form, leagueSize: e.target.value })}>
+              {[6, 7, 8, 9, 10].map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </label>
+          <label className="field">
+            <span>Season length (months)</span>
+            <input type="number" min="1" max="12" value={form.seasonMonths} onChange={(e) => setForm({ ...form, seasonMonths: e.target.value })} />
+          </label>
+        </div>
+        <div className="field-row">
+          <label className="field">
+            <span>First month (yyyy-mm)</span>
+            <input placeholder="2026-12" value={form.firstMonth} onChange={(e) => setForm({ ...form, firstMonth: e.target.value })} />
+          </label>
+          <label className="field">
+            <span>Seconds per pick (30–600)</span>
+            <input type="number" min="30" max="600" value={form.pickSeconds} onChange={(e) => setForm({ ...form, pickSeconds: e.target.value })} />
+          </label>
+        </div>
+        {error && <p className="notice notice--error" role="alert">{error}</p>}
+        <div className="actions">
+          <button type="submit" className="button button--primary" disabled={busy}>Create league</button>
+          <button type="button" className="button" onClick={() => setOpen(false)}>Cancel</button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+// How long the season runs. The admin can change it until the season is over, but never below the live month.
+function SeasonLengthPanel({ view, busy, onSave }) {
+  const [months, setMonths] = useState(view.seasonMonths);
+  const minimum = view.status === 'IN_SEASON' ? view.currentMonth + 1 : 1;
+  const finished = view.status === 'COMPLETE';
+  return (
+    <section className="panel" aria-labelledby="length-title">
+      <h2 id="length-title">Season length</h2>
+      <p className="muted small">
+        {finished
+          ? `The season ran ${view.seasonMonths} months and is over.`
+          : `The season runs ${view.seasonMonths} ${view.seasonMonths === 1 ? 'month' : 'months'}: ${view.monthLabels[0]} to ${view.monthLabels[view.monthLabels.length - 1]}.`}
+      </p>
+      {!finished && (
+        <form
+          className="inline-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSave(Number(months));
+          }}
+        >
+          <input
+            aria-label="Months in the season"
+            type="number"
+            min={minimum}
+            max="12"
+            value={months}
+            onChange={(e) => setMonths(e.target.value)}
+          />
+          <button type="submit" className="button" disabled={busy || Number(months) === view.seasonMonths}>
+            Change length
+          </button>
+        </form>
+      )}
+      {view.status === 'IN_SEASON' && (
+        <p className="muted small">{view.monthLabels[view.currentMonth]} is live, so the season needs at least {minimum} {minimum === 1 ? 'month' : 'months'}.</p>
+      )}
+    </section>
+  );
+}
+
+// Everything the admin decides for one league: who joins, when the draft runs, when months close, and prices.
+function LeagueConsole({ leagueId, token, onUnauthorized, onDeleted }) {
   const [view, setView] = useState(null);
   const [error, setError] = useState(null);
   const [message, setMessage] = useState(null);
@@ -43,7 +188,7 @@ function AdminPage({ token, onUnauthorized }) {
 
   async function load() {
     try {
-      const next = await getAdminLeague(token);
+      const next = await getAdminLeague(leagueId, token);
       setView(next);
       setSettings({
         name: next.name,
@@ -61,9 +206,9 @@ function AdminPage({ token, onUnauthorized }) {
 
   useEffect(() => {
     load();
-    // Reload only when the token changes.
+    // Reload only when the league or the token changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token]);
+  }, [leagueId, token]);
 
   async function act(action, success) {
     setBusy(true);
@@ -92,6 +237,7 @@ function AdminPage({ token, onUnauthorized }) {
     act(
       () =>
         updateLeagueSettings(
+          leagueId,
           {
             name: settings.name,
             leagueSize: Number(settings.leagueSize),
@@ -106,9 +252,9 @@ function AdminPage({ token, onUnauthorized }) {
   }
 
   return (
-    <div className="admin">
+    <>
       <header className="page-header">
-        <h1>Admin console</h1>
+        <h1>Admin console: {view.name}</h1>
         <p>Status: <strong>{view.status.replace('_', ' ').toLowerCase()}</strong>
           {view.status === 'IN_SEASON' && ` · ${view.monthLabels[view.currentMonth]} is live`}
         </p>
@@ -161,21 +307,21 @@ function AdminPage({ token, onUnauthorized }) {
             {view.status === 'DRAFTING' && 'Bots pick on their turns. Players pick when it is their turn.'}
             {view.status === 'PRESEASON' && 'Draft complete. Start the season when the first month’s calls are in.'}
             {view.status === 'IN_SEASON' && 'Finalize a month when every drafted stock has a closing price.'}
-            {view.status === 'COMPLETE' && 'All three months are scored.'}
+            {view.status === 'COMPLETE' && `All ${view.seasonMonths} months are scored. The winner has the trophy.`}
           </p>
           <div className="actions">
             {view.status === 'REGISTRATION' && (
-              <button type="button" className="button button--primary" disabled={busy} onClick={() => act(() => startDraftNow(token), 'Draft started.')}>
+              <button type="button" className="button button--primary" disabled={busy} onClick={() => act(() => startDraftNow(leagueId, token), 'Draft started.')}>
                 Start draft now
               </button>
             )}
             {view.status === 'PRESEASON' && (
-              <button type="button" className="button button--primary" disabled={busy} onClick={() => act(() => startSeason(token), 'Season started.')}>
+              <button type="button" className="button button--primary" disabled={busy} onClick={() => act(() => startSeason(leagueId, token), 'Season started.')}>
                 Start season
               </button>
             )}
             {view.status === 'IN_SEASON' && (
-              <button type="button" className="button button--primary" disabled={busy} onClick={() => act(() => finalizeMonth(token), 'Month finalized and scored.')}>
+              <button type="button" className="button button--primary" disabled={busy} onClick={() => act(() => finalizeMonth(leagueId, token), 'Month finalized and scored.')}>
                 Finalize {view.monthLabels[view.currentMonth]}
               </button>
             )}
@@ -197,8 +343,8 @@ function AdminPage({ token, onUnauthorized }) {
                   <strong>{p.name}</strong>
                   <span className="muted small"> {p.email}</span>
                 </div>
-                <button type="button" className="button button--primary" disabled={busy} onClick={() => act(() => acceptTeam(p.id, token), `${p.name} accepted.`)}>Accept</button>
-                <button type="button" className="button" disabled={busy} onClick={() => act(() => rejectTeam(p.id, token), `${p.name} turned down.`)}>Decline</button>
+                <button type="button" className="button button--primary" disabled={busy} onClick={() => act(() => acceptTeam(leagueId, p.id, token), `${p.name} accepted.`)}>Accept</button>
+                <button type="button" className="button" disabled={busy} onClick={() => act(() => rejectTeam(leagueId, p.id, token), `${p.name} turned down.`)}>Decline</button>
               </li>
             ))}
           </ul>
@@ -218,6 +364,13 @@ function AdminPage({ token, onUnauthorized }) {
           </p>
         </section>
 
+        <SeasonLengthPanel
+          key={`${view.seasonMonths}-${view.status}`}
+          view={view}
+          busy={busy}
+          onSave={(months) => act(() => setSeasonLength(leagueId, months, token), `The season now runs ${months} ${months === 1 ? 'month' : 'months'}.`)}
+        />
+
         <div className="stack">
           <PriceRefreshPanel status={priceStatus} error={refreshError} onRefresh={startRefresh} />
 
@@ -228,7 +381,7 @@ function AdminPage({ token, onUnauthorized }) {
               className="inline-form"
               onSubmit={(e) => {
                 e.preventDefault();
-                act(() => setClosePrice(override.ticker, override.month, Number(override.close), token), `${override.ticker} price saved.`);
+                act(() => setClosePrice(leagueId, override.ticker, override.month, Number(override.close), token), `${override.ticker} price saved.`);
               }}
             >
               <select aria-label="Ticker" value={override.ticker} onChange={(e) => setOverride({ ...override, ticker: e.target.value })}>
@@ -265,12 +418,12 @@ function AdminPage({ token, onUnauthorized }) {
                   <td className="mono strong">{row.ticker}</td>
                   <td>{row.name}</td>
                   <td className="num">{row.livePrice == null ? '—' : `$${Number(row.livePrice).toFixed(2)}`}</td>
-                  {[-1, 0, 1, 2].map((m) => (
-                    <PriceCell key={m} row={row} month={m} busy={busy} token={token} onAct={act} />
+                  {[-1, ...view.monthLabels.map((_, i) => i)].map((m) => (
+                    <PriceCell key={m} row={row} month={m} busy={busy} token={token} leagueId={leagueId} onAct={act} />
                   ))}
                 </tr>
               ))}
-              {view.prices.length === 0 && <tr><td colSpan={8} className="empty">Stocks appear here once the draft is done.</td></tr>}
+              {view.prices.length === 0 && <tr><td colSpan={4 + view.monthLabels.length} className="empty">Stocks appear here once the draft is done.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -279,8 +432,8 @@ function AdminPage({ token, onUnauthorized }) {
       <section className="panel danger" aria-labelledby="delete-title">
         <h2 id="delete-title">Delete the league</h2>
         <p className="muted small">
-          This removes every team, draft pick, call, price and log entry for {view.name}. The stock pool stays.
-          A fresh league opens for sign-ups. It cannot be undone.
+          This removes every team, draft pick, call, price and log entry for {view.name}. Other leagues, the
+          stock pool and trophies already won stay. It cannot be undone.
         </p>
         <div className="inline-form">
           <input
@@ -295,9 +448,9 @@ function AdminPage({ token, onUnauthorized }) {
             disabled={busy || confirmName.trim() !== view.name}
             onClick={() =>
               act(async () => {
-                await resetLeague(confirmName, token);
-                setConfirmName('');
-              }, 'The league was deleted. A new league is open for sign-ups.')
+                await deleteLeague(leagueId, confirmName, token);
+                onDeleted();
+              }, 'The league was deleted.')
             }
           >
             Delete league
@@ -318,11 +471,11 @@ function AdminPage({ token, onUnauthorized }) {
           {view.audit.length === 0 && <li className="muted">Nothing recorded yet.</li>}
         </ul>
       </section>
-    </div>
+    </>
   );
 }
 
-function PriceCell({ row, month, busy, token, onAct }) {
+function PriceCell({ row, month, busy, token, leagueId, onAct }) {
   const cell = row.months?.[month];
   if (!cell) {
     return <td className="num muted">—</td>;
@@ -331,7 +484,7 @@ function PriceCell({ row, month, busy, token, onAct }) {
     <td className={`num ${cell.manual ? 'is-manual' : ''}`}>
       ${Number(cell.price).toFixed(2)}
       {cell.manual && (
-        <button type="button" className="link" disabled={busy} onClick={() => onAct(() => clearClosePrice(row.ticker, month, token), `${row.ticker} reverted to the feed.`)}>
+        <button type="button" className="link" disabled={busy} onClick={() => onAct(() => clearClosePrice(leagueId, row.ticker, month, token), `${row.ticker} reverted to the feed.`)}>
           reset
         </button>
       )}

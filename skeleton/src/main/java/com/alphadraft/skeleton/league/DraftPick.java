@@ -23,6 +23,9 @@ public class DraftPick {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private long id;
 
+    // Nullable in the database only so rows from before multiple leagues can be moved over on startup.
+    private Integer leagueId;
+
     @Column(nullable = false)
     private int overall;
 
@@ -59,7 +62,8 @@ public class DraftPick {
     protected DraftPick() {
     }
 
-    public DraftPick(int overall, int round, long teamId, int spotId) {
+    public DraftPick(int leagueId, int overall, int round, long teamId, int spotId) {
+        this.leagueId = leagueId;
         this.overall = overall;
         this.round = round;
         this.teamId = teamId;
@@ -75,6 +79,7 @@ public class DraftPick {
     public Instant getDeadline() { return deadline; }
     public void setDeadline(Instant deadline) { this.deadline = deadline; }
     public long getId() { return id; }
+    public int getLeagueId() { return leagueId == null ? League.LEGACY_ID : leagueId; }
     public int getOverall() { return overall; }
     public int getRound() { return round; }
     public long getTeamId() { return teamId; }

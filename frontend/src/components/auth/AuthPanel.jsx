@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { useAuth } from '../../auth/AuthContext.jsx';
+import ForgotPasswordForm from './ForgotPasswordForm.jsx';
 import SignInForm from './SignInForm.jsx';
 import SignUpForm from './SignUpForm.jsx';
 
-// Shows the sign-in or sign-up form when signed out, and the account status when signed in.
-function AuthPanel() {
+// Shows the sign-in, sign-up or forgotten-password form when signed out, and the account status
+// (with a link to the profile) when signed in.
+function AuthPanel({ onOpenProfile }) {
   const { isSignedIn, user, signOut } = useAuth();
   const [mode, setMode] = useState('signIn');
 
@@ -12,7 +14,15 @@ function AuthPanel() {
     return (
       <section aria-label="Account">
         <p>
-          Signed in as <strong>{user.email}</strong> ({user.role})
+          Signed in as{' '}
+          {onOpenProfile ? (
+            <button type="button" className="text-link" onClick={onOpenProfile}>
+              <strong>{user.email}</strong>
+            </button>
+          ) : (
+            <strong>{user.email}</strong>
+          )}{' '}
+          ({user.role})
         </p>
         <button type="button" onClick={signOut}>
           Sign out
@@ -31,7 +41,9 @@ function AuthPanel() {
           Create account
         </button>
       </div>
-      {mode === 'signIn' ? <SignInForm /> : <SignUpForm />}
+      {mode === 'signIn' && <SignInForm onForgotPassword={() => setMode('forgot')} />}
+      {mode === 'signUp' && <SignUpForm />}
+      {mode === 'forgot' && <ForgotPasswordForm onBack={() => setMode('signIn')} />}
     </section>
   );
 }

@@ -61,12 +61,13 @@ public class CallService {
     }
 
     public static boolean isOpen(League league, int month) {
-        return month == upcomingMonth(league) && month < League.MONTHS_IN_SEASON;
+        return month == upcomingMonth(league) && month < league.getSeasonMonths();
     }
 
     @Transactional
-    public void lockMonth(int month) {
-        for (Team team : league.seatedTeams()) {
+    public void lockMonth(int leagueId, int month) {
+        League current = league.league(leagueId);
+        for (Team team : league.seatedTeams(leagueId)) {
             List<String> tickers = rosterTickers(team.getId());
             CallSheet sheet = ensureSheet(team.getId(), month, tickers);
             if (team.isBot()) {
@@ -80,13 +81,14 @@ public class CallService {
                 sheet.lockForMonth(sheet.getNote());
             }
         }
-        league.log("LOCK", label(month) + " calls are locked");
+        league.log(leagueId, "LOCK", label(current, month) + " calls are locked");
     }
 
     @Transactional
-    public CallSheetView save(String email, int month, Map<String, String> directions, String levered) {
-        Team team = memberOrThrow(email);
-        if (!isOpen(league.league(), month)) {
+    public CallSheetView save(int leagueId, String email, int month, Map<String, String> directions, String levered) {
+        Team team = memberOrThrow(leagueId, email);
+        League current = league.league(leagueId);
+        if (!isOpen(current, month)) {
             throw new LeagueException(HttpStatus.CONFLICT, "Calls for this month are not open.");
         }
         List<String> tickers = rosterTickers(team.getId());
@@ -110,15 +112,16 @@ public class CallService {
         }
         applyPicks(team.getId(), month, dirs, levered);
         sheet.confirm("Saved " + clock.instant());
-        league.log("CALLS", team.getName() + " saved " + label(month) + " calls");
-        return view(team, month, true);
+        league.log(leagueId, "CALLS", team.getName() + " saved " + label(current, month) + " calls");
+        return view(current, team, month, true);
     }
 
     // Confirms the calls as they stand. Saving already confirms them, so this only checks they are complete.
     @Transactional
-    public CallSheetView submit(String email, int month) {
-        Team team = memberOrThrow(email);
-        if (!isOpen(league.league(), month)) {
+    public CallSheetView submit(int leagueId, String email, int month) {
+        Team team = memberOrThrow(leagueId, email);
+        League current = league.league(leagueId);
+        if (!isOpen(current, month)) {
             throw new LeagueException(HttpStatus.CONFLICT, "Calls for this month are not open.");
         }
         CallSheet sheet = ensureSheet(team.getId(), month, rosterTickers(team.getId()));
@@ -130,32 +133,33 @@ public class CallService {
             throw new LeagueException(HttpStatus.BAD_REQUEST, "Pick exactly one stock for the 2x call.");
         }
         sheet.confirm("Submitted " + clock.instant());
-        league.log("CALLS", team.getName() + " confirmed " + label(month) + " calls");
-        return view(team, month, true);
+        league.log(leagueId, "CALLS", team.getName() + " confirmed " + label(current, month) + " calls");
+        return view(current, team, month, true);
     }
 
     // What a player sees for their own team, or what anyone sees for a team after its month has locked.
-    public CallSheetView viewFor(String viewerEmail, long teamId, int month) {
-        Team team = league.seatedTeams().stream().filter(t -> t.getId() == teamId).findFirst()
+    public CallSheetView viewFor(int leagueId, String viewerEmail, long teamId, int month) {
+        Team team = league.seatedTeams(leagueId).stream().filter(t -> t.getId() == teamId).findFirst()
                 .orElseThrow(() -> new LeagueException(HttpStatus.NOT_FOUND, "No such team."));
         boolean own = viewerEmail != null && viewerEmail.equalsIgnoreCase(team.getOwnerEmail());
-        League current = league.league();
+        League current = league.league(leagueId);
         boolean locked = (month >= 0 && month <= current.getCurrentMonth()) || current.getStatus() == LeagueStatus.COMPLETE;
         if (!own && !locked) {
             throw new LeagueException(HttpStatus.FORBIDDEN, "These calls stay hidden until the month locks.");
         }
-        if (month < 0 || month >= League.MONTHS_IN_SEASON) {
+        if (month < 0 || month >= current.getSeasonMonths()) {
             throw new LeagueException(HttpStatus.BAD_REQUEST, "There is no such month.");
         }
-        return view(team, month, own);
+        return view(current, team, month, own);
     }
 
-    public CallSheetView viewOwn(String email, int month) {
-        Team team = memberOrThrow(email);
-        if (month < 0 || month >= League.MONTHS_IN_SEASON) {
+    public CallSheetView viewOwn(int leagueId, String email, int month) {
+        Team team = memberOrThrow(leagueId, email);
+        League current = league.league(leagueId);
+        if (month < 0 || month >= current.getSeasonMonths()) {
             throw new LeagueException(HttpStatus.BAD_REQUEST, "There is no such month.");
         }
-        return view(team, month, true);
+        return view(current, team, month, true);
     }
 
     public List<String> rosterTickers(long teamId) {
@@ -163,8 +167,8 @@ public class CallService {
     }
 
     public List<DraftPick> rosterPicks(long teamId) {
-        return draftPicks.findAllByOrderByOverallAsc().stream()
-                .filter(p -> p.getTeamId() == teamId && p.getStockId() != null)
+        return draftPicks.findByTeamIdOrderByOverallAsc(teamId).stream()
+                .filter(p -> p.getStockId() != null)
                 .sorted(Comparator.comparingInt(DraftPick::getSpotId))
                 .toList();
     }
@@ -174,14 +178,23 @@ public class CallService {
     }
 
     // Month labels come from the season's first month in the league settings, e.g. "Dec 2026".
-    public String label(int month) {
-        String first = league.league().getFirstMonth();
+    public static String label(League league, int month) {
+        String first = league.getFirstMonth();
         YearMonth start = first == null ? YearMonth.of(2026, 12) : YearMonth.parse(first);
         return start.plusMonths(month).format(DateTimeFormatter.ofPattern("MMM yyyy", Locale.US));
     }
 
-    private Team memberOrThrow(String email) {
-        return league.teamOf(email)
+    // One label per month of the league's season.
+    public static List<String> labels(League league) {
+        List<String> out = new ArrayList<>();
+        for (int m = 0; m < league.getSeasonMonths(); m++) {
+            out.add(label(league, m));
+        }
+        return out;
+    }
+
+    private Team memberOrThrow(int leagueId, String email) {
+        return league.teamOf(leagueId, email)
                 .filter(t -> t.getStatus() == TeamStatus.ACCEPTED)
                 .orElseThrow(() -> new LeagueException(HttpStatus.FORBIDDEN, "Only league members can set calls."));
     }
@@ -267,8 +280,7 @@ public class CallService {
         return out;
     }
 
-    private CallSheetView view(Team team, int month, boolean own) {
-        League current = league.league();
+    private CallSheetView view(League current, Team team, int month, boolean own) {
         Optional<CallSheet> sheet = sheets.findByTeamIdAndMonthIndex(team.getId(), month);
         Map<String, DailyPrice> latest = latestPrices();
         Map<String, Stock> byTicker = stockByTicker();
@@ -287,7 +299,7 @@ public class CallService {
         rows.sort(Comparator.comparing(CallRow::ticker));
         boolean submitted = sheet.map(CallSheet::isSubmitted).orElse(false);
         boolean locked = sheet.map(CallSheet::isLocked).orElse(false);
-        return new CallSheetView(month, label(month), own && isOpen(current, month) && !locked,
+        return new CallSheetView(month, label(current, month), own && isOpen(current, month) && !locked,
                 submitted, sheet.map(CallSheet::getNote).orElse(null), leveredTicker, rows, locked);
     }
 

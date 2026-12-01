@@ -5,8 +5,8 @@ import { getTeamCalls } from '../services/leagueService.js';
 import { formatPrice } from '../utils/format.js';
 
 // Standings for the league. Pick a team to see its calls for a month (once that month has locked).
-function LeaderboardPage({ token, onUnauthorized }) {
-  const { summary, standings, error, isLoading } = useLeague(token, onUnauthorized);
+function LeaderboardPage({ leagueId, token, onUnauthorized, onOpenProfile }) {
+  const { summary, standings, error, isLoading } = useLeague(leagueId, token, onUnauthorized);
   const [teamId, setTeamId] = useState(null);
   const [month, setMonth] = useState(0);
   const [sheet, setSheet] = useState(null);
@@ -17,7 +17,7 @@ function LeaderboardPage({ token, onUnauthorized }) {
       return undefined;
     }
     let cancelled = false;
-    getTeamCalls(teamId, month, token)
+    getTeamCalls(leagueId, teamId, month, token)
       .then((next) => {
         if (!cancelled) {
           setSheet(next);
@@ -33,7 +33,7 @@ function LeaderboardPage({ token, onUnauthorized }) {
     return () => {
       cancelled = true;
     };
-  }, [teamId, month, token]);
+  }, [leagueId, teamId, month, token]);
 
   if (isLoading && !summary) {
     return <p className="loading">Loading standings…</p>;
@@ -46,6 +46,7 @@ function LeaderboardPage({ token, onUnauthorized }) {
   }
 
   const selected = standings.find((row) => row.teamId === teamId);
+  const selectedOwnerId = summary.teams.find((t) => t.id === teamId)?.ownerId ?? null;
   // Months you can open: finished months and the live one.
   const openable = summary.monthLabels.map((label, index) => ({ label, index })).filter((m) => m.index <= Math.max(summary.currentMonth, 0));
 
@@ -69,6 +70,11 @@ function LeaderboardPage({ token, onUnauthorized }) {
               <span className="dot" style={{ background: selected.color }} aria-hidden="true" />
               {selected.name}
             </h2>
+            {selectedOwnerId != null && onOpenProfile && (
+              <button type="button" className="button" onClick={() => onOpenProfile(selectedOwnerId)}>
+                View owner's profile
+              </button>
+            )}
             <label className="field-inline">
               Month
               <select value={month} onChange={(e) => setMonth(Number(e.target.value))}>

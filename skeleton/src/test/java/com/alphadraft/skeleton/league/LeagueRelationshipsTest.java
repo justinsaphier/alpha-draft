@@ -19,18 +19,36 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 })
 class LeagueRelationshipsTest {
 
+    @Autowired LeagueRepository leagues;
     @Autowired TeamRepository teams;
     @Autowired DraftPickRepository picks;
     @Autowired CallSheetRepository sheets;
     @Autowired StockJpaRepository stocks;
     @Autowired EntityManager entities;
 
+    private int newLeague() {
+        return leagues.save(new League("Relationship League", 6, LeagueStatus.REGISTRATION)).getId();
+    }
+
+    @Test
+    void aTeamReachesItsLeague() {
+        int leagueId = newLeague();
+        Team team = teams.save(new Team(leagueId, "League Team", "#abcdef", "league@league.test",
+                TeamStatus.ACCEPTED, false, Instant.now()));
+
+        entities.flush();
+        entities.clear();
+
+        assertEquals("Relationship League", teams.findById(team.getId()).orElseThrow().getLeague().getName());
+    }
+
     @Test
     void aDraftPickReachesItsTeamAndItsStock() {
-        Team team = teams.save(new Team("Relationship Team", "#123456", "rel@league.test",
+        int leagueId = newLeague();
+        Team team = teams.save(new Team(leagueId, "Relationship Team", "#123456", "rel@league.test",
                 TeamStatus.ACCEPTED, false, Instant.now()));
         Stock stock = stocks.save(new Stock(0, "RELX", "Relationship Corp", "Technology"));
-        DraftPick pick = picks.save(new DraftPick(1, 1, team.getId(), 1));
+        DraftPick pick = picks.save(new DraftPick(leagueId, 1, 1, team.getId(), 1));
         pick.make(stock.getId(), stock.getTicker(), Instant.now());
         picks.save(pick);
 
@@ -44,7 +62,7 @@ class LeagueRelationshipsTest {
 
     @Test
     void aCallSheetReachesItsTeam() {
-        Team team = teams.save(new Team("Sheet Team", "#654321", "sheet@league.test",
+        Team team = teams.save(new Team(newLeague(), "Sheet Team", "#654321", "sheet@league.test",
                 TeamStatus.ACCEPTED, false, Instant.now()));
         CallSheet sheet = sheets.save(new CallSheet(team.getId(), 0, true, "Submitted"));
 

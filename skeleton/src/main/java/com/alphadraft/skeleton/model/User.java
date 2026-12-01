@@ -28,6 +28,19 @@ public class User {
     @Column(nullable = false)
     private Role role;
 
+    // Profile, shown to other players. All optional.
+    // The name other players see. Blank means "Player <id>"; the email is never shown to others.
+    @Column(length = 40)
+    private String displayName;
+
+    // A few sentences about the player.
+    @Column(length = 1000)
+    private String bio;
+
+    // Qualifications and experience, e.g. "CFA charterholder, 6 years in equity research".
+    @Column(length = 300)
+    private String credentials;
+
     // Required by JPA. Application code uses the constructor below.
     protected User() {
     }
@@ -52,6 +65,33 @@ public class User {
 
     public Role getRole() {
         return role;
+    }
+
+    public void changePasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
+    public String getDisplayName() {
+        return displayName;
+    }
+
+    public String getBio() {
+        return bio;
+    }
+
+    public String getCredentials() {
+        return credentials;
+    }
+
+    public void updateProfile(String displayName, String bio, String credentials) {
+        this.displayName = displayName;
+        this.bio = bio;
+        this.credentials = credentials;
+    }
+
+    // The name to show other players.
+    public String publicName() {
+        return displayName == null || displayName.isBlank() ? "Player " + id : displayName;
     }
 
     // Used only by AdminAccountSeeder to turn the configured account into the admin.

@@ -5,8 +5,8 @@ import { formatPrice } from '../utils/format.js';
 import { fmtPts, statusSentence } from '../utils/points.js';
 
 // Your team at a glance: where you stand, your roster with live closes, and the league's teams.
-function DashboardPage({ token, onUnauthorized }) {
-  const { summary, standings, error, isLoading, refresh } = useLeague(token, onUnauthorized);
+function DashboardPage({ leagueId, token, onUnauthorized, onOpenProfile }) {
+  const { summary, standings, error, isLoading, refresh } = useLeague(leagueId, token, onUnauthorized);
   const [teamName, setTeamName] = useState('');
   const [joinError, setJoinError] = useState(null);
   const [isJoining, setIsJoining] = useState(false);
@@ -18,7 +18,7 @@ function DashboardPage({ token, onUnauthorized }) {
     if (!isLive) return undefined;
     let cancelled = false;
     const load = () =>
-      getLiveBreakdown(token)
+      getLiveBreakdown(leagueId, token)
         .then((rows) => {
           if (!cancelled && Array.isArray(rows)) setLive(rows);
         })
@@ -29,7 +29,7 @@ function DashboardPage({ token, onUnauthorized }) {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [isLive, token]);
+  }, [isLive, leagueId, token]);
 
   if (isLoading && !summary) {
     return <p className="loading">Loading your league…</p>;
@@ -48,7 +48,7 @@ function DashboardPage({ token, onUnauthorized }) {
     setIsJoining(true);
     setJoinError(null);
     try {
-      await joinLeague(teamName, token);
+      await joinLeague(leagueId, teamName, token);
       setTeamName('');
       await refresh();
     } catch (err) {
@@ -65,6 +65,15 @@ function DashboardPage({ token, onUnauthorized }) {
           <p className="eyebrow">{summary.name}</p>
           <h1>{summary.myTeam ? summary.myTeam.name : 'Welcome to the league'}</h1>
           <p className="muted">{statusSentence(summary)}</p>
+          <p className="muted small">
+            A {summary.seasonMonths}-month season
+            {summary.monthLabels.length > 0 && `: ${summary.monthLabels[0]} to ${summary.monthLabels[summary.monthLabels.length - 1]}`}.
+          </p>
+          {summary.champion && (
+            <p className="champion">
+              <span aria-hidden="true">🏆</span> Champion: <strong>{summary.champion}</strong>
+            </p>
+          )}
         </div>
         {mine && (
           <div className="hero__stats">
@@ -183,7 +192,13 @@ function DashboardPage({ token, onUnauthorized }) {
           {summary.teams.map((team) => (
             <li key={team.id}>
               <span className="dot" style={{ background: team.color }} aria-hidden="true" />
-              {team.name}
+              {team.ownerId != null && onOpenProfile ? (
+                <button type="button" className="text-link" onClick={() => onOpenProfile(team.ownerId)}>
+                  {team.name}
+                </button>
+              ) : (
+                team.name
+              )}
               {team.bot && <span className="badge">bot</span>}
             </li>
           ))}

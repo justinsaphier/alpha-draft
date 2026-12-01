@@ -7,8 +7,8 @@ const POLL_MS = 4000;
 
 // The snake draft. Bots pick on their own turns. When it is your turn you choose a stock from this
 // round's sector group and confirm it. The board, the recent picks and your own roster update live.
-function DraftPage({ token, onUnauthorized }) {
-  const { summary, refresh, isLoading, error } = useLeague(token, onUnauthorized);
+function DraftPage({ leagueId, token, onUnauthorized }) {
+  const { summary, refresh, isLoading, error } = useLeague(leagueId, token, onUnauthorized);
   const [draft, setDraft] = useState(null);
   const [draftError, setDraftError] = useState(null);
   const [filter, setFilter] = useState('');
@@ -17,7 +17,7 @@ function DraftPage({ token, onUnauthorized }) {
 
   useEffect(() => {
     let cancelled = false;
-    getDraft(token)
+    getDraft(leagueId, token)
       .then((next) => {
         if (!cancelled) setDraft(next);
       })
@@ -27,21 +27,21 @@ function DraftPage({ token, onUnauthorized }) {
     return () => {
       cancelled = true;
     };
-  }, [token, summary?.status]);
+  }, [leagueId, token, summary?.status]);
 
   const running = draft?.status === 'DRAFTING';
   useEffect(() => {
     if (!running) return undefined;
     const timer = setInterval(async () => {
       try {
-        setDraft(await getDraft(token));
+        setDraft(await getDraft(leagueId, token));
         await refresh();
       } catch {
         // A failed poll is retried on the next tick.
       }
     }, POLL_MS);
     return () => clearInterval(timer);
-  }, [running, token, refresh]);
+  }, [running, leagueId, token, refresh]);
 
   // Columns are the teams in draft order (round 1 order); rows are the rounds.
   const { columns, rows, recent, mine, turnPick } = useMemo(() => {
@@ -82,7 +82,7 @@ function DraftPage({ token, onUnauthorized }) {
     setIsPicking(true);
     setDraftError(null);
     try {
-      setDraft(await pickStock(chosen, token));
+      setDraft(await pickStock(leagueId, chosen, token));
       setChosen(null);
       await refresh();
     } catch (err) {

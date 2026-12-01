@@ -8,8 +8,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-// Background work for the league: starts the draft at the admin's draft time, picks for players
-// whose timer has run out, and closes a month once its prices are in.
+// Background work for every league: starts the draft at the admin's draft time, picks for players
+// whose timer has run out, and closes a month once its prices are in. A failure in one league is
+// logged and does not stop the others.
 @Component
 public class LeagueScheduler {
 
@@ -28,48 +29,51 @@ public class LeagueScheduler {
         this.clock = clock;
     }
 
-    // The first check waits a minute so the league row exists before it is read.
     @Scheduled(initialDelayString = "${app.league.draft-check-ms:60000}", fixedDelayString = "${app.league.draft-check-ms:60000}")
     public void startDraftWhenDue() {
-        League current;
-        try {
-            current = league.league();
-        } catch (IllegalStateException e) {
-            log.warn("Draft check skipped: {}", e.getMessage());
-            return;
-        }
-        if (current.getStatus() != LeagueStatus.REGISTRATION || current.getDraftAt() == null) {
-            return;
-        }
-        if (clock.instant().isBefore(current.getDraftAt())) {
-            return;
-        }
-        try {
-            draft.startDraft();
-            log.info("Draft started automatically at the scheduled time");
-        } catch (LeagueException e) {
-            log.warn("Scheduled draft not started: {}", e.getMessage());
+        for (League current : league.all()) {
+            if (current.getStatus() != LeagueStatus.REGISTRATION || current.getDraftAt() == null
+                    || clock.instant().isBefore(current.getDraftAt())) {
+                continue;
+            }
+            try {
+                draft.startDraft(current.getId());
+                log.info("{}: draft started automatically at the scheduled time", current.getName());
+            } catch (RuntimeException e) {
+                log.warn("{}: scheduled draft not started: {}", current.getName(), e.getMessage());
+            }
         }
     }
 
     @Scheduled(initialDelayString = "${app.league.pick-check-ms:5000}", fixedDelayString = "${app.league.pick-check-ms:5000}")
     public void pickForExpiredTimers() {
-        try {
-            draft.autoPickExpired();
-        } catch (RuntimeException e) {
-            log.warn("Timer pick failed: {}", e.getMessage());
+        for (League current : league.all()) {
+            if (current.getStatus() != LeagueStatus.DRAFTING) {
+                continue;
+            }
+            try {
+                draft.autoPickExpired(current.getId());
+            } catch (RuntimeException e) {
+                log.warn("{}: timer pick failed: {}", current.getName(), e.getMessage());
+            }
         }
     }
 
-    // Every evening in New York: close the live month if it has ended and its prices are current.
+    // Every evening in New York: close each league's live month if it has ended and its prices are current.
     @Scheduled(cron = "${app.league.close-cron:0 0 20 * * *}", zone = "America/New_York")
     public void closeMonthWhenDue() {
-        try {
-            if (season.finalizeIfDue(LocalDate.now(MARKET_ZONE))) {
-                log.info("Month closed automatically");
+        LocalDate today = LocalDate.now(MARKET_ZONE);
+        for (League current : league.all()) {
+            if (current.getStatus() != LeagueStatus.IN_SEASON) {
+                continue;
             }
-        } catch (RuntimeException e) {
-            log.warn("Automatic month close failed: {}", e.getMessage());
+            try {
+                if (season.finalizeIfDue(current.getId(), today)) {
+                    log.info("{}: month closed automatically", current.getName());
+                }
+            } catch (RuntimeException e) {
+                log.warn("{}: automatic month close failed: {}", current.getName(), e.getMessage());
+            }
         }
     }
 }

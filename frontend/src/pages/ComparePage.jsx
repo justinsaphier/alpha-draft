@@ -3,8 +3,8 @@ import useLeague from '../hooks/useLeague.js';
 import { fmtPts } from '../utils/points.js';
 
 // Head-to-head: two teams side by side, month by month and in total.
-function ComparePage({ token, onUnauthorized }) {
-  const { summary, standings, error, isLoading } = useLeague(token, onUnauthorized);
+function ComparePage({ leagueId, token, onUnauthorized }) {
+  const { summary, standings, error, isLoading } = useLeague(leagueId, token, onUnauthorized);
   const [leftId, setLeftId] = useState(null);
   const [rightId, setRightId] = useState(null);
 
