@@ -1,0 +1,24 @@
+name: keep-alive
+
+# Pings the backend every 10 minutes. Render's free instance sleeps after 15 idle minutes (and then
+# misses the 4:30 PM price job), and Supabase's free project pauses after a week without database
+# activity. /health runs a small query, so each ping keeps both awake.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping /health
+        run: |
+          for attempt in 1 2 3; do
+            code=$(curl -s -o body.txt -w "%{http_code}" --max-time 90 https://alpha-draft-api.onrender.com/health || echo 000)
+            echo "attempt $attempt: HTTP $code $(cat body.txt 2>/dev/null)"
+            [ "$code" = "200" ] && exit 0
+            sleep 20
+          done
+          echo "::error::Backend health check failed"
+          exit 1
