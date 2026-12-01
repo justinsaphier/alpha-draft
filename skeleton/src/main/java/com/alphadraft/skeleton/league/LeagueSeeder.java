@@ -2,6 +2,8 @@ package com.alphadraft.skeleton.league;
 
 import jakarta.persistence.EntityManager;
 import java.sql.Connection;
+import java.time.Clock;
+import java.time.YearMonth;
 import java.util.List;
 import javax.sql.DataSource;
 import org.slf4j.Logger;
@@ -15,7 +17,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 //  1. Creates a first league when there are none, so a new install has somewhere to play.
 //  2. Moves rows saved before there could be several leagues (league id still empty) into the
 //     oldest league.
-//  3. On PostgreSQL, drops the old unique rules that allowed only one team per email and one price
+//  3. Gives a league that has not started its season, and has no first month (possible on leagues
+//     created before the first month was required), next month as its first month. The admin can
+//     change it until the season starts.
+//  4. On PostgreSQL, drops the old unique rules that allowed only one team per email and one price
 //     per stock and month across the whole app. Hibernate's schema update adds the new per-league
 //     rules but never removes old ones.
 @Component
@@ -31,9 +36,11 @@ public class LeagueSeeder implements CommandLineRunner {
     private final TransactionTemplate transactions;
     private final JdbcTemplate jdbc;
     private final DataSource dataSource;
+    private final Clock clock;
 
     public LeagueSeeder(LeagueRepository leagues, EntityManager entities, TransactionTemplate transactions,
-                        JdbcTemplate jdbc, DataSource dataSource) {
+                        JdbcTemplate jdbc, DataSource dataSource, Clock clock) {
+        this.clock = clock;
         this.leagues = leagues;
         this.entities = entities;
         this.transactions = transactions;
@@ -58,6 +65,15 @@ public class LeagueSeeder implements CommandLineRunner {
                 log.info("Moved {} rows from before multiple leagues into league {}", moved, oldest);
             }
         });
+        String nextMonth = YearMonth.now(clock).plusMonths(1).toString();
+        for (League league : leagues.findAll()) {
+            boolean started = league.getStatus() == LeagueStatus.IN_SEASON || league.getStatus() == LeagueStatus.COMPLETE;
+            if (league.getFirstMonth() == null && !started) {
+                league.setFirstMonth(nextMonth);
+                leagues.save(league);
+                log.info("League {} had no first month; set it to {}", league.getId(), nextMonth);
+            }
+        }
         if (isPostgres()) {
             PER_LEAGUE_TABLES.forEach(this::dropUniqueRulesWithoutLeague);
         }

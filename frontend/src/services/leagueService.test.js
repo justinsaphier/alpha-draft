@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { createLeague, deleteLeague, getLeague, listLeagues, pickStock, saveCalls, setSeasonLength } from './leagueService.js';
+import { createLeague, deleteLeague, getLeague, listLeagues, pickStock, saveCalls, setFirstMonth, setSeasonLength } from './leagueService.js';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -75,6 +75,16 @@ test('an admin changes the season length', async () => {
   expect(url).toBe('http://localhost:8080/admin/leagues/4/season-length');
   expect(options.method).toBe('PUT');
   expect(JSON.parse(options.body)).toEqual({ months: 5 });
+});
+
+test('an admin sets the first month of the season', async () => {
+  const fetchSpy = respond(204);
+
+  await setFirstMonth(4, '2027-02', 'admin-token');
+
+  const [url, options] = fetchSpy.mock.calls[0];
+  expect(url).toBe('http://localhost:8080/admin/leagues/4/first-month');
+  expect(JSON.parse(options.body)).toEqual({ firstMonth: '2027-02' });
 });
 
 test('deleting a league sends the typed name', async () => {
