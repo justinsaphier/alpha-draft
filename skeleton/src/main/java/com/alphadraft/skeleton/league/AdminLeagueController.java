@@ -50,6 +50,9 @@ public class AdminLeagueController {
     public record LengthBody(Integer months) {
     }
 
+    public record FirstMonthBody(String firstMonth) {
+    }
+
     public record CloseBody(BigDecimal close) {
     }
 
@@ -110,6 +113,13 @@ public class AdminLeagueController {
             throw new LeagueException(HttpStatus.BAD_REQUEST, "Say how many months the season runs.");
         }
         league.changeSeasonLength(leagueId, body.months());
+        return ResponseEntity.noContent().build();
+    }
+
+    // The first month of the season. Can change until the season starts.
+    @PutMapping("/{leagueId}/first-month")
+    public ResponseEntity<Void> firstMonth(@PathVariable int leagueId, @RequestBody FirstMonthBody body) {
+        league.changeFirstMonth(leagueId, body == null ? null : body.firstMonth());
         return ResponseEntity.noContent().build();
     }
 

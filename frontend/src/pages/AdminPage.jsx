@@ -10,6 +10,7 @@ import {
   getAdminLeague,
   rejectTeam,
   setClosePrice,
+  setFirstMonth,
   setSeasonLength,
   startDraftNow,
   startSeason,
@@ -134,14 +135,34 @@ function CreateLeaguePanel({ token, onCreated }) {
   );
 }
 
-// How long the season runs. The admin can change it until the season is over, but never below the live month.
-function SeasonLengthPanel({ view, busy, onSave }) {
+// When the season starts and how long it runs. The first month can change until the season starts;
+// the length until the season is over, but never below the live month.
+function SeasonLengthPanel({ view, busy, onSave, onSaveFirstMonth }) {
   const [months, setMonths] = useState(view.seasonMonths);
+  const [firstMonth, setFirstMonthValue] = useState(view.firstMonth ?? nextMonthInput());
+  const started = view.status === 'IN_SEASON' || view.status === 'COMPLETE';
   const minimum = view.status === 'IN_SEASON' ? view.currentMonth + 1 : 1;
   const finished = view.status === 'COMPLETE';
   return (
     <section className="panel" aria-labelledby="length-title">
-      <h2 id="length-title">Season length</h2>
+      <h2 id="length-title">Season schedule</h2>
+      {!started && view.status !== 'REGISTRATION' && (
+        <form
+          className="inline-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSaveFirstMonth(firstMonth);
+          }}
+        >
+          <input aria-label="First month of the season" placeholder="2027-01" value={firstMonth} onChange={(e) => setFirstMonthValue(e.target.value)} />
+          <button type="submit" className="button" disabled={busy || firstMonth === view.firstMonth}>
+            Change first month
+          </button>
+        </form>
+      )}
+      {!started && view.status !== 'REGISTRATION' && !view.firstMonth && (
+        <p className="notice notice--error">Set the first month before starting the season.</p>
+      )}
       <p className="muted small">
         {finished
           ? `The season ran ${view.seasonMonths} months and is over.`
@@ -365,10 +386,11 @@ function LeagueConsole({ leagueId, token, onUnauthorized, onDeleted }) {
         </section>
 
         <SeasonLengthPanel
-          key={`${view.seasonMonths}-${view.status}`}
+          key={`${view.seasonMonths}-${view.status}-${view.firstMonth}`}
           view={view}
           busy={busy}
           onSave={(months) => act(() => setSeasonLength(leagueId, months, token), `The season now runs ${months} ${months === 1 ? 'month' : 'months'}.`)}
+          onSaveFirstMonth={(month) => act(() => setFirstMonth(leagueId, month, token), `The season now starts in ${month}.`)}
         />
 
         <div className="stack">

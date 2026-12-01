@@ -31,6 +31,16 @@ class LeagueSeederTest {
     }
 
     @Test
+    void aLeagueThatHasNotStartedGetsAFirstMonthIfItHasNone() {
+        int id = leagues.save(new League("No Month", 6, LeagueStatus.PRESEASON)).getId();
+
+        seeder.run();
+
+        String first = leagues.findById(id).orElseThrow().getFirstMonth();
+        assertEquals(java.time.YearMonth.now(java.time.ZoneOffset.UTC).plusMonths(1).toString(), first);
+    }
+
+    @Test
     void rowsWithoutALeagueMoveIntoTheOldestLeague() {
         jdbc.update("insert into league_teams (name, color, owner_email, status, bot, requested_at) "
                 + "values ('Old Team', '#000000', 'old@league.test', 'ACCEPTED', false, current_timestamp)");

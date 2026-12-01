@@ -71,6 +71,9 @@ public class SeasonService {
     public void startSeason(int leagueId) {
         League current = league.league(leagueId);
         LeagueService.requireStatus(current, LeagueStatus.PRESEASON, "The season can start once the draft is over.");
+        if (current.getFirstMonth() == null) {
+            throw new LeagueException(HttpStatus.CONFLICT, "Set the first month of the season before starting it.");
+        }
         LeagueService.parseMonth(current.getFirstMonth());
         current.setStatus(LeagueStatus.IN_SEASON);
         current.setCurrentMonth(0);

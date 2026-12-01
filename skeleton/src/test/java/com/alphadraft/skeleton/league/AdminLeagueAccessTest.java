@@ -89,6 +89,14 @@ class AdminLeagueAccessTest {
     }
 
     @Test
+    void anAdminSetsTheFirstMonth() throws Exception {
+        mockMvc.perform(put("/admin/leagues/1/first-month").header(HttpHeaders.AUTHORIZATION, bearer(Role.ADMIN))
+                        .contentType("application/json").content("{\"firstMonth\":\"2027-01\"}"))
+                .andExpect(status().isNoContent());
+        verify(league).changeFirstMonth(1, "2027-01");
+    }
+
+    @Test
     void anAdminReachesTheDraftStart() throws Exception {
         mockMvc.perform(post("/admin/leagues/1/draft/start").header(HttpHeaders.AUTHORIZATION, bearer(Role.ADMIN)))
                 .andExpect(status().isNoContent());

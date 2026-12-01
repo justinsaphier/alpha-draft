@@ -27,3 +27,4 @@ replay_pid*
 .env
 # Stale build output from an old backend folder
 backend/
+db-backups/

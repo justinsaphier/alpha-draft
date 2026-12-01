@@ -28,6 +28,8 @@ export const updateLeagueSettings = (leagueId, settings, token) =>
   call(`${admin(leagueId)}/settings`, { method: 'PUT', token, body: settings });
 export const setSeasonLength = (leagueId, months, token) =>
   call(`${admin(leagueId)}/season-length`, { method: 'PUT', token, body: { months } });
+export const setFirstMonth = (leagueId, firstMonth, token) =>
+  call(`${admin(leagueId)}/first-month`, { method: 'PUT', token, body: { firstMonth } });
 export const acceptTeam = (leagueId, id, token) => call(`${admin(leagueId)}/teams/${id}/accept`, { method: 'POST', token });
 export const rejectTeam = (leagueId, id, token) => call(`${admin(leagueId)}/teams/${id}/reject`, { method: 'POST', token });
 export const startDraftNow = (leagueId, token) => call(`${admin(leagueId)}/draft/start`, { method: 'POST', token });

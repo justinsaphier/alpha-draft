@@ -171,6 +171,22 @@ public class LeagueService {
         return league;
     }
 
+    // The first month of the season. It can change until the season starts, so a league drafted
+    // without one (or with the wrong one) can still be set up.
+    @Transactional
+    public League changeFirstMonth(int leagueId, String firstMonth) {
+        League league = league(leagueId);
+        if (league.getStatus() == LeagueStatus.IN_SEASON || league.getStatus() == LeagueStatus.COMPLETE) {
+            throw new LeagueException(HttpStatus.CONFLICT, "The season has started, so its first month is fixed.");
+        }
+        YearMonth first = parseMonth(firstMonth);
+        String before = league.getFirstMonth();
+        league.setFirstMonth(first.toString());
+        log(leagueId, "SETTINGS", "First month of the season changed from " + (before == null ? "unset" : before)
+                + " to " + first);
+        return league;
+    }
+
     @Transactional
     public void log(int leagueId, String action, String detail) {
         audit.save(new LeagueAudit(leagueId, clock.instant(), action, detail));

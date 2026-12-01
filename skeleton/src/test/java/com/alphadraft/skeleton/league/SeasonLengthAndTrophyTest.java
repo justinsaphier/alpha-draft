@@ -114,6 +114,20 @@ class SeasonLengthAndTrophyTest {
     }
 
     @Test
+    void theFirstMonthCanChangeUntilTheSeasonStarts() {
+        int id = draftedLeague("First Month League", "first-month@league.test", 3);
+        assertEquals(LeagueStatus.PRESEASON, league.league(id).getStatus());
+
+        league.changeFirstMonth(id, "2027-03"); // after the draft, before the season
+        assertEquals("Mar 2027", CallService.labels(league.league(id)).get(0));
+        assertThrows(LeagueException.class, () -> league.changeFirstMonth(id, "March"));
+
+        priceEveryStock(LocalDate.of(2027, 2, 26), "100");
+        season.startSeason(id);
+        assertThrows(LeagueException.class, () -> league.changeFirstMonth(id, "2027-04"), "fixed once the season starts");
+    }
+
+    @Test
     void theWinnerOfAFinishedSeasonGetsATrophyThatFollowsPriceCorrections() {
         String player = "champion@league.test";
         users.save(new User(player, "hash", Role.PLAYER));
