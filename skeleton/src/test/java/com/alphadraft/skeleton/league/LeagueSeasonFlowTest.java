@@ -47,13 +47,13 @@ class LeagueSeasonFlowTest {
         dailyPrices.saveAll(rows);
     }
 
-    private void draftForEveryHuman() {
-        while (league.league().getStatus() == LeagueStatus.DRAFTING) {
-            DraftPick turn = picks.findFirstByStockIdIsNullOrderByOverallAsc().orElseThrow();
+    private void draftForEveryHuman(int id) {
+        while (league.league(id).getStatus() == LeagueStatus.DRAFTING) {
+            DraftPick turn = picks.findFirstByLeagueIdAndStockIdIsNullOrderByOverallAsc(id).orElseThrow();
             Team team = teams.findById(turn.getTeamId()).orElseThrow();
             assertTrue(!team.isBot(), "bots should have picked already");
             Set<Integer> taken = new HashSet<>();
-            for (DraftPick pick : picks.findAll()) {
+            for (DraftPick pick : picks.findByLeagueIdOrderByOverallAsc(id)) {
                 if (pick.getStockId() != null) {
                     taken.add(pick.getStockId());
                 }
@@ -63,7 +63,7 @@ class LeagueSeasonFlowTest {
                     .filter(s -> !taken.contains(s.getId()))
                     .min((a, b) -> a.getTicker().compareTo(b.getTicker()))
                     .orElseThrow();
-            draft.pick(team.getOwnerEmail(), choice.getTicker());
+            draft.pick(id, team.getOwnerEmail(), choice.getTicker());
         }
     }
 
@@ -78,62 +78,65 @@ class LeagueSeasonFlowTest {
     @Test
     void aFullQuarterDraftsLocksCarriesOverAndScores() {
         priceEveryStock(LocalDate.of(2026, 11, 16), "100");
-        league.join(ALICE, "Alice's Team");
-        league.join(BOB, "Bob's Team");
-        league.accept(teams.findByOwnerEmailIgnoreCase(ALICE).orElseThrow().getId());
-        league.accept(teams.findByOwnerEmailIgnoreCase(BOB).orElseThrow().getId());
-        league.updateSettings("Flow League", 8, null, "2026-12");
+        int id = league.create(new LeagueService.Settings("Flow League", 8, null, "2026-12", 90, null)).getId();
+        league.join(id, ALICE, "Alice's Team");
+        league.join(id, BOB, "Bob's Team");
+        league.accept(id, teams.findByLeagueIdAndOwnerEmailIgnoreCase(id, ALICE).orElseThrow().getId());
+        league.accept(id, teams.findByLeagueIdAndOwnerEmailIgnoreCase(id, BOB).orElseThrow().getId());
 
-        draft.startDraft();
-        assertEquals(LeagueStatus.DRAFTING, league.league().getStatus());
-        assertEquals(8 * 6, picks.count());
+        draft.startDraft(id);
+        assertEquals(LeagueStatus.DRAFTING, league.league(id).getStatus());
+        assertEquals(8 * 6, picks.findByLeagueIdOrderByOverallAsc(id).size());
 
-        Team alice = teams.findByOwnerEmailIgnoreCase(ALICE).orElseThrow();
-        Team bob = teams.findByOwnerEmailIgnoreCase(BOB).orElseThrow();
+        Team alice = teams.findByLeagueIdAndOwnerEmailIgnoreCase(id, ALICE).orElseThrow();
         // Whoever is not on the clock cannot pick out of turn.
-        long onClock = picks.findFirstByStockIdIsNullOrderByOverallAsc().orElseThrow().getTeamId();
+        long onClock = picks.findFirstByLeagueIdAndStockIdIsNullOrderByOverallAsc(id).orElseThrow().getTeamId();
         String offClock = onClock == alice.getId() ? BOB : ALICE;
-        assertThrows(LeagueException.class, () -> draft.pick(offClock, "AAPL"));
+        assertThrows(LeagueException.class, () -> draft.pick(id, offClock, "AAPL"));
 
-        draftForEveryHuman();
-        assertEquals(LeagueStatus.PRESEASON, league.league().getStatus());
+        draftForEveryHuman(id);
+        assertEquals(LeagueStatus.PRESEASON, league.league(id).getStatus());
 
         // Pre-season: each human sets and submits month 0 calls before the season starts.
         List<String> aliceRoster = calls.rosterTickers(alice.getId());
-        calls.save(ALICE, 0, allLong(aliceRoster), aliceRoster.get(0));
-        calls.submit(ALICE, 0);
-        assertThrows(LeagueException.class, () -> calls.save(ALICE, 0, allLong(aliceRoster), aliceRoster.get(0)));
+        calls.save(id, ALICE, 0, allLong(aliceRoster), aliceRoster.get(0));
+        calls.submit(id, ALICE, 0);
+        // Calls can still be changed until the month starts.
+        calls.save(id, ALICE, 0, allLong(aliceRoster), aliceRoster.get(1));
+        calls.save(id, ALICE, 0, allLong(aliceRoster), aliceRoster.get(0));
 
-        season.startSeason();
-        assertEquals(LeagueStatus.IN_SEASON, league.league().getStatus());
-        assertEquals(0, league.league().getCurrentMonth());
+        season.startSeason(id);
+        // Once the month starts its calls are locked.
+        assertThrows(LeagueException.class, () -> calls.save(id, ALICE, 0, allLong(aliceRoster), aliceRoster.get(0)));
+        assertEquals(LeagueStatus.IN_SEASON, league.league(id).getStatus());
+        assertEquals(0, league.league(id).getCurrentMonth());
 
         // Month 0 is locked, so anyone can see Alice's calls; month 1 is still open, so Bob cannot yet.
-        assertEquals(0, calls.viewFor(BOB, alice.getId(), 0).month());
-        assertThrows(LeagueException.class, () -> calls.viewFor(BOB, alice.getId(), 1));
+        assertEquals(0, calls.viewFor(id, BOB, alice.getId(), 0).month());
+        assertThrows(LeagueException.class, () -> calls.viewFor(id, BOB, alice.getId(), 1));
 
         // Alice sets month 1 (upcoming) and submits it; Bob does not, so he is carried over.
-        calls.save(ALICE, 1, allLong(aliceRoster), aliceRoster.get(0));
-        calls.submit(ALICE, 1);
+        calls.save(id, ALICE, 1, allLong(aliceRoster), aliceRoster.get(0));
+        calls.submit(id, ALICE, 1);
 
         // Month 0 closes at 110 (+10%): every long call gains 10, the 2x call gains 20.
         priceEveryStock(LocalDate.of(2026, 12, 31), "110");
-        season.finalizeMonth();
-        assertEquals(1, league.league().getCurrentMonth());
+        season.finalizeMonth(id);
+        assertEquals(1, league.league(id).getCurrentMonth());
 
-        SeasonService.StandingRow aliceRow = season.standings().stream()
+        SeasonService.StandingRow aliceRow = season.standings(id).stream()
                 .filter(r -> r.teamId() == alice.getId()).findFirst().orElseThrow();
         assertEquals(70.0, aliceRow.monthly().get(0), 1e-6);
 
         // Month 1 closes at 99 (-10%): the same long book now loses 70.
         priceEveryStock(LocalDate.of(2027, 1, 31), "99");
-        season.finalizeMonth();
+        season.finalizeMonth(id);
         // Month 2 stays flat at 99 and finishes the season.
         priceEveryStock(LocalDate.of(2027, 2, 28), "99");
-        season.finalizeMonth();
-        assertEquals(LeagueStatus.COMPLETE, league.league().getStatus());
+        season.finalizeMonth(id);
+        assertEquals(LeagueStatus.COMPLETE, league.league(id).getStatus());
 
-        aliceRow = season.standings().stream().filter(r -> r.teamId() == alice.getId()).findFirst().orElseThrow();
+        aliceRow = season.standings(id).stream().filter(r -> r.teamId() == alice.getId()).findFirst().orElseThrow();
         assertEquals(70.0, aliceRow.monthly().get(0), 1e-6);
         assertEquals(-70.0, aliceRow.monthly().get(1), 1e-6);
         assertEquals(0.0, aliceRow.monthly().get(2), 1e-6);

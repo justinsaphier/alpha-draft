@@ -1,15 +1,21 @@
 package com.alphadraft.skeleton.league;
 
+import com.alphadraft.skeleton.model.DailyPrice;
 import com.alphadraft.skeleton.model.Stock;
+import com.alphadraft.skeleton.model.User;
 import com.alphadraft.skeleton.repository.DailyPriceRepository;
 import com.alphadraft.skeleton.repository.StockRepository;
+import com.alphadraft.skeleton.repository.UserRepository;
+import java.math.BigDecimal;
 import java.security.Principal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.HashSet;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,24 +26,31 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-// The player's view of the league: joining, the draft, monthly calls, and standings.
-// Admin decisions live in AdminLeagueController.
+// The player's view of the leagues: the list of leagues, joining one, the draft, monthly calls and
+// standings. Admin decisions live in AdminLeagueController.
 @RestController
-@RequestMapping("/league")
+@RequestMapping("/leagues")
 public class LeagueController {
 
-    public record TeamRow(long id, String name, String color, boolean bot, String status) {
+    // One league in the list, with where the signed-in player stands in it.
+    public record LeagueCard(int id, String name, LeagueStatus status, int leagueSize, int seasonMonths,
+                             String firstMonth, int currentMonth, int acceptedCount, String myStatus,
+                             String myTeamName, String champion) {
     }
 
-    public record RosterSpot(int spot, String label, String ticker, String name, java.math.BigDecimal price) {
+    // ownerId is the owner's user id, for opening their profile. Null for bots.
+    public record TeamRow(long id, String name, String color, boolean bot, String status, Long ownerId) {
+    }
+
+    public record RosterSpot(int spot, String label, String ticker, String name, BigDecimal price) {
     }
 
     public record MyTeam(long id, String name, String color, List<RosterSpot> roster) {
     }
 
-    public record Summary(String name, LeagueStatus status, int leagueSize, Instant draftAt, String firstMonth,
-                          int currentMonth, List<String> monthLabels, int finalizedMonths, int acceptedCount,
-                          MyTeam myTeam, String myRequest, List<TeamRow> teams) {
+    public record Summary(int id, String name, LeagueStatus status, int leagueSize, int seasonMonths, Instant draftAt,
+                          String firstMonth, int currentMonth, List<String> monthLabels, int finalizedMonths,
+                          int acceptedCount, MyTeam myTeam, String myRequest, List<TeamRow> teams, String champion) {
     }
 
     public record DraftPickView(int overall, int round, int spot, String spotLabel, long teamId, String teamName,
@@ -48,7 +61,7 @@ public class LeagueController {
     }
 
     public record DraftView(LeagueStatus status, Integer currentOverall, boolean myTurn, String onTheClock,
-                            List<DraftPickView> picks, List<Eligible> eligible) {
+                            Instant onTheClockUntil, List<DraftPickView> picks, List<Eligible> eligible) {
     }
 
     public record OwnerRow(String ticker, long teamId, String teamName, String teamColor) {
@@ -66,86 +79,122 @@ public class LeagueController {
     private final SeasonService season;
     private final StockRepository stocks;
     private final DailyPriceRepository prices;
+    private final UserRepository users;
+    private final TrophyRepository trophies;
 
-    public LeagueController(LeagueService league, DraftService draft, CallService calls,
-                            SeasonService season, StockRepository stocks, DailyPriceRepository prices) {
+    public LeagueController(LeagueService league, DraftService draft, CallService calls, SeasonService season,
+                            StockRepository stocks, DailyPriceRepository prices, UserRepository users,
+                            TrophyRepository trophies) {
         this.league = league;
         this.draft = draft;
         this.calls = calls;
         this.season = season;
         this.stocks = stocks;
         this.prices = prices;
+        this.users = users;
+        this.trophies = trophies;
     }
 
     @GetMapping
-    public Summary summary(Principal principal) {
-        return buildSummary(principal.getName());
+    public List<LeagueCard> leagues(Principal principal) {
+        List<LeagueCard> cards = new ArrayList<>();
+        for (League current : league.all()) {
+            Team mine = league.teamOf(current.getId(), principal.getName()).orElse(null);
+            int accepted = (int) league.seatedTeams(current.getId()).stream().filter(t -> !t.isBot()).count();
+            cards.add(new LeagueCard(current.getId(), current.getName(), current.getStatus(), current.getLeagueSize(),
+                    current.getSeasonMonths(), current.getFirstMonth(), current.getCurrentMonth(), accepted,
+                    mine == null ? null : mine.getStatus().name(), mine == null ? null : mine.getName(),
+                    champion(current)));
+        }
+        return cards;
     }
 
-    @PostMapping("/join")
-    public ResponseEntity<Summary> join(Principal principal, @RequestBody Map<String, String> body) {
-        league.join(principal.getName(), body == null ? null : body.get("teamName"));
-        return ResponseEntity.status(HttpStatus.CREATED).body(buildSummary(principal.getName()));
+    @GetMapping("/{leagueId}")
+    public Summary summary(@PathVariable int leagueId, Principal principal) {
+        return buildSummary(leagueId, principal.getName());
     }
 
-    @GetMapping("/draft")
-    public DraftView draftBoard(Principal principal) {
-        return buildDraft(principal.getName());
+    @PostMapping("/{leagueId}/join")
+    public ResponseEntity<Summary> join(@PathVariable int leagueId, Principal principal,
+                                        @RequestBody Map<String, String> body) {
+        league.join(leagueId, principal.getName(), body == null ? null : body.get("teamName"));
+        return ResponseEntity.status(HttpStatus.CREATED).body(buildSummary(leagueId, principal.getName()));
     }
 
-    @PostMapping("/draft/picks")
-    public DraftView pick(Principal principal, @RequestBody PickBody body) {
-        draft.pick(principal.getName(), body == null ? null : body.ticker());
-        return buildDraft(principal.getName());
+    @GetMapping("/{leagueId}/draft")
+    public DraftView draftBoard(@PathVariable int leagueId, Principal principal) {
+        return buildDraft(leagueId, principal.getName());
     }
 
-    @GetMapping("/owners")
-    public List<OwnerRow> owners() {
+    @PostMapping("/{leagueId}/draft/picks")
+    public DraftView pick(@PathVariable int leagueId, Principal principal, @RequestBody PickBody body) {
+        draft.pick(leagueId, principal.getName(), body == null ? null : body.ticker());
+        return buildDraft(leagueId, principal.getName());
+    }
+
+    @GetMapping("/{leagueId}/owners")
+    public List<OwnerRow> owners(@PathVariable int leagueId) {
         List<OwnerRow> rows = new ArrayList<>();
-        Map<Long, Team> teams = teamIndex();
-        for (DraftPick pick : draft.board()) {
-            if (pick.getTicker() != null) {
-                Team team = teams.get(pick.getTeamId());
+        Map<Long, Team> teams = teamIndex(leagueId);
+        for (DraftPick pick : draft.board(leagueId)) {
+            Team team = teams.get(pick.getTeamId());
+            if (pick.getTicker() != null && team != null) {
                 rows.add(new OwnerRow(pick.getTicker(), pick.getTeamId(), team.getName(), team.getColor()));
             }
         }
         return rows;
     }
 
-    @GetMapping("/standings")
-    public List<SeasonService.StandingRow> standings() {
-        return season.standings();
+    // This month's calls priced against today's closes, for the signed-in player's team.
+    @GetMapping("/{leagueId}/live")
+    public List<SeasonService.LiveRow> live(@PathVariable int leagueId, Principal principal) {
+        return league.teamOf(leagueId, principal.getName())
+                .filter(t -> t.getStatus() == TeamStatus.ACCEPTED)
+                .map(t -> season.liveBreakdown(leagueId, t.getId()))
+                .orElse(List.of());
     }
 
-    @GetMapping("/calls/{month}")
-    public CallService.CallSheetView myCalls(Principal principal, @PathVariable int month) {
-        return calls.viewOwn(principal.getName(), month);
+    @GetMapping("/{leagueId}/standings")
+    public List<SeasonService.StandingRow> standings(@PathVariable int leagueId) {
+        return season.standings(leagueId);
     }
 
-    @PutMapping("/calls/{month}")
-    public CallService.CallSheetView saveCalls(Principal principal, @PathVariable int month,
-                                               @RequestBody CallsBody body) {
-        return calls.save(principal.getName(), month,
+    @GetMapping("/{leagueId}/calls/{month}")
+    public CallService.CallSheetView myCalls(@PathVariable int leagueId, Principal principal, @PathVariable int month) {
+        return calls.viewOwn(leagueId, principal.getName(), month);
+    }
+
+    @PutMapping("/{leagueId}/calls/{month}")
+    public CallService.CallSheetView saveCalls(@PathVariable int leagueId, Principal principal,
+                                               @PathVariable int month, @RequestBody CallsBody body) {
+        return calls.save(leagueId, principal.getName(), month,
                 body == null ? null : body.directions(), body == null ? null : body.levered());
     }
 
-    @PostMapping("/calls/{month}/submit")
-    public CallService.CallSheetView submitCalls(Principal principal, @PathVariable int month) {
-        return calls.submit(principal.getName(), month);
+    @PostMapping("/{leagueId}/calls/{month}/submit")
+    public CallService.CallSheetView submitCalls(@PathVariable int leagueId, Principal principal,
+                                                 @PathVariable int month) {
+        return calls.submit(leagueId, principal.getName(), month);
     }
 
-    @GetMapping("/teams/{teamId}/calls/{month}")
-    public CallService.CallSheetView teamCalls(Principal principal, @PathVariable long teamId, @PathVariable int month) {
-        return calls.viewFor(principal.getName(), teamId, month);
+    @GetMapping("/{leagueId}/teams/{teamId}/calls/{month}")
+    public CallService.CallSheetView teamCalls(@PathVariable int leagueId, Principal principal,
+                                               @PathVariable long teamId, @PathVariable int month) {
+        return calls.viewFor(leagueId, principal.getName(), teamId, month);
     }
 
-    private Summary buildSummary(String email) {
-        League current = league.league();
-        List<String> labels = new ArrayList<>();
-        for (int m = 0; m < League.MONTHS_IN_SEASON; m++) {
-            labels.add(calls.label(m));
+    private String champion(League current) {
+        if (current.getStatus() != LeagueStatus.COMPLETE) {
+            return null;
         }
-        Team mine = league.teamOf(email).orElse(null);
+        return trophies.findByLeagueId(current.getId()).map(Trophy::getTeamName)
+                .orElseGet(() -> season.standings(current.getId()).stream().findFirst()
+                        .map(SeasonService.StandingRow::name).orElse(null));
+    }
+
+    private Summary buildSummary(int leagueId, String email) {
+        League current = league.league(leagueId);
+        Team mine = league.teamOf(leagueId, email).orElse(null);
         MyTeam myTeam = null;
         String myRequest = null;
         if (mine != null) {
@@ -155,20 +204,30 @@ public class LeagueController {
                 myRequest = mine.getStatus().name();
             }
         }
-        List<TeamRow> teams = new ArrayList<>();
-        for (Team team : league.seatedTeams()) {
-            teams.add(new TeamRow(team.getId(), team.getName(), team.getColor(), team.isBot(), team.getStatus().name()));
+        List<Team> seated = league.seatedTeams(leagueId);
+        Map<String, Long> userIds = new HashMap<>();
+        for (Team team : seated) {
+            if (team.getOwnerEmail() != null) {
+                users.findByEmail(team.getOwnerEmail()).map(User::getId)
+                        .ifPresent(id -> userIds.put(team.getOwnerEmail(), id));
+            }
         }
-        int accepted = (int) league.seatedTeams().stream().filter(t -> !t.isBot()).count();
-        return new Summary(current.getName(), current.getStatus(), current.getLeagueSize(), current.getDraftAt(),
-                current.getFirstMonth(), current.getCurrentMonth(), labels, season.finalizedMonths(current), accepted,
-                myTeam, myRequest, teams);
+        List<TeamRow> teams = new ArrayList<>();
+        for (Team team : seated) {
+            teams.add(new TeamRow(team.getId(), team.getName(), team.getColor(), team.isBot(), team.getStatus().name(),
+                    team.getOwnerEmail() == null ? null : userIds.get(team.getOwnerEmail())));
+        }
+        int accepted = (int) seated.stream().filter(t -> !t.isBot()).count();
+        return new Summary(current.getId(), current.getName(), current.getStatus(), current.getLeagueSize(),
+                current.getSeasonMonths(), current.getDraftAt(), current.getFirstMonth(), current.getCurrentMonth(),
+                CallService.labels(current), season.finalizedMonths(current), accepted, myTeam, myRequest, teams,
+                champion(current));
     }
 
     private List<RosterSpot> rosterSpots(long teamId) {
         Map<Integer, Stock> byId = stockIndex();
-        Map<Integer, java.math.BigDecimal> latest = new java.util.HashMap<>();
-        for (com.alphadraft.skeleton.model.DailyPrice price : prices.findLatestForEachStock()) {
+        Map<Integer, BigDecimal> latest = new HashMap<>();
+        for (DailyPrice price : prices.findLatestForEachStock()) {
             latest.put(price.getStockId(), price.getClosePrice());
         }
         List<RosterSpot> out = new ArrayList<>();
@@ -180,16 +239,18 @@ public class LeagueController {
         return out;
     }
 
-    private DraftView buildDraft(String email) {
-        League current = league.league();
-        Map<Long, Team> teams = teamIndex();
+    private DraftView buildDraft(int leagueId, String email) {
+        League current = league.league(leagueId);
+        Map<Long, Team> teams = teamIndex(leagueId);
         Map<Integer, Stock> byId = stockIndex();
-        List<DraftPick> board = draft.board();
         List<DraftPickView> picks = new ArrayList<>();
         DraftPick turn = null;
         Set<Integer> taken = new HashSet<>();
-        for (DraftPick pick : board) {
+        for (DraftPick pick : draft.board(leagueId)) {
             Team team = teams.get(pick.getTeamId());
+            if (team == null) {
+                continue;
+            }
             picks.add(new DraftPickView(pick.getOverall(), pick.getRound(), pick.getSpotId(),
                     RosterSpots.labelFor(pick.getSpotId()), pick.getTeamId(), team.getName(), team.getColor(), pick.getTicker()));
             if (pick.getStockId() != null) {
@@ -211,22 +272,23 @@ public class LeagueController {
                         eligible.add(new Eligible(stock.getTicker(), stock.getName(), stock.getSector()));
                     }
                 }
-                eligible.sort(java.util.Comparator.comparing(Eligible::ticker));
+                eligible.sort(Comparator.comparing(Eligible::ticker));
             }
         }
-        return new DraftView(current.getStatus(), turn == null ? null : turn.getOverall(), myTurn, onClock, picks, eligible);
+        Instant until = turn == null ? null : turn.getDeadline();
+        return new DraftView(current.getStatus(), turn == null ? null : turn.getOverall(), myTurn, onClock, until, picks, eligible);
     }
 
-    private Map<Long, Team> teamIndex() {
-        Map<Long, Team> out = new java.util.HashMap<>();
-        for (Team team : league.seatedTeams()) {
+    private Map<Long, Team> teamIndex(int leagueId) {
+        Map<Long, Team> out = new HashMap<>();
+        for (Team team : league.seatedTeams(leagueId)) {
             out.put(team.getId(), team);
         }
         return out;
     }
 
     private Map<Integer, Stock> stockIndex() {
-        Map<Integer, Stock> out = new java.util.HashMap<>();
+        Map<Integer, Stock> out = new HashMap<>();
         for (Stock stock : stocks.findAll()) {
             out.put(stock.getId(), stock);
         }

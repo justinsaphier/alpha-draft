@@ -9,12 +9,21 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// League settings, player requests, and the admin's accept/reject decisions.
+// The leagues: creating them, their settings and season length, player requests, and the admin's
+// accept/reject decisions. Every call names the league it is about.
 @Service
 public class LeagueService {
 
     public static final int MIN_SIZE = 6;
     public static final int MAX_SIZE = 10;
+    public static final int MIN_SEASON_MONTHS = 1;
+    public static final int MAX_SEASON_MONTHS = 12;
+    public static final int DEFAULT_PICK_SECONDS = 90;
+
+    // What the admin chooses for a league. seasonMonths may be null to keep the current length.
+    public record Settings(String name, int leagueSize, Instant draftAt, String firstMonth, int pickSeconds,
+                           Integer seasonMonths) {
+    }
 
     private final LeagueRepository leagues;
     private final TeamRepository teams;
@@ -28,31 +37,54 @@ public class LeagueService {
         this.clock = clock;
     }
 
-    public League league() {
-        return leagues.findById(League.ID).orElseThrow(() -> new IllegalStateException("The league has not been created."));
+    public League league(int leagueId) {
+        return leagues.findById(leagueId)
+                .orElseThrow(() -> new LeagueException(HttpStatus.NOT_FOUND, "There is no such league."));
     }
 
-    public Optional<Team> teamOf(String email) {
-        return teams.findByOwnerEmailIgnoreCase(email);
+    public List<League> all() {
+        return leagues.findAllByOrderByIdAsc();
     }
 
-    public List<Team> teamsWithStatus(TeamStatus status) {
-        return teams.findByStatusOrderByRequestedAtAsc(status);
+    public Optional<Team> teamOf(int leagueId, String email) {
+        return teams.findByLeagueIdAndOwnerEmailIgnoreCase(leagueId, email);
+    }
+
+    // Every team the player has, in any league.
+    public List<Team> teamsOwnedBy(String email) {
+        return teams.findByOwnerEmailIgnoreCaseOrderByRequestedAtDesc(email);
+    }
+
+    public List<Team> teamsWithStatus(int leagueId, TeamStatus status) {
+        return teams.findByLeagueIdAndStatusOrderByRequestedAtAsc(leagueId, status);
     }
 
     // Accepted players and bots: the teams that play the season.
-    public List<Team> seatedTeams() {
-        return teams.findByStatusIn(List.of(TeamStatus.ACCEPTED, TeamStatus.BOT));
+    public List<Team> seatedTeams(int leagueId) {
+        return teams.findByLeagueIdAndStatusIn(leagueId, List.of(TeamStatus.ACCEPTED, TeamStatus.BOT));
     }
 
-    public List<LeagueAudit> recentAudit() {
-        return audit.findTop50ByOrderByAtDesc();
+    public List<LeagueAudit> recentAudit(int leagueId) {
+        return audit.findTop50ByLeagueIdOrderByAtDesc(leagueId);
     }
 
     @Transactional
-    public Team join(String email, String teamName) {
-        League league = league();
-        requireStatus(league, LeagueStatus.REGISTRATION, "The league is not taking sign-ups right now.");
+    public League create(Settings settings) {
+        League league = new League(League.DEFAULT_NAME, League.DEFAULT_SIZE, LeagueStatus.REGISTRATION);
+        int months = settings.seasonMonths() == null ? League.DEFAULT_SEASON_MONTHS : settings.seasonMonths();
+        requireSeasonMonths(months);
+        apply(league, settings, 0);
+        league.setSeasonMonths(months);
+        league = leagues.save(league);
+        log(league.getId(), "CREATE", "League \"" + league.getName() + "\" created: " + league.getLeagueSize()
+                + " teams, a " + months + "-month season from " + league.getFirstMonth());
+        return league;
+    }
+
+    @Transactional
+    public Team join(int leagueId, String email, String teamName) {
+        League league = league(leagueId);
+        requireStatus(league, LeagueStatus.REGISTRATION, "This league is not taking sign-ups right now.");
         String name = teamName == null ? "" : teamName.trim();
         if (name.isEmpty()) {
             throw new LeagueException(HttpStatus.BAD_REQUEST, "Give your team a name.");
@@ -60,77 +92,88 @@ public class LeagueService {
         if (name.length() > 40) {
             throw new LeagueException(HttpStatus.BAD_REQUEST, "Team names are 40 characters or fewer.");
         }
-        if (teamOf(email).isPresent()) {
+        if (teamOf(leagueId, email).isPresent()) {
             throw new LeagueException(HttpStatus.CONFLICT, "You already have a team in this league.");
         }
         Instant now = clock.instant();
-        String color = BotTeams.PLAYER_COLORS.get((int) (teams.count() % BotTeams.PLAYER_COLORS.size()));
-        Team team = teams.save(new Team(name, color, email.toLowerCase(), TeamStatus.PENDING, false, now));
-        log("JOIN", name + " asked to join the league");
+        int colorIndex = (int) (teams.countByLeagueId(leagueId) % BotTeams.PLAYER_COLORS.size());
+        Team team = teams.save(new Team(leagueId, name, BotTeams.PLAYER_COLORS.get(colorIndex), email.toLowerCase(),
+                TeamStatus.PENDING, false, now));
+        log(leagueId, "JOIN", name + " asked to join the league");
         return team;
     }
 
     @Transactional
-    public Team accept(long teamId) {
-        League league = league();
+    public Team accept(int leagueId, long teamId) {
+        League league = league(leagueId);
         requireStatus(league, LeagueStatus.REGISTRATION, "Players can only be accepted before the draft.");
-        Team team = findTeam(teamId);
+        Team team = findTeam(leagueId, teamId);
         if (team.getStatus() != TeamStatus.PENDING) {
             throw new LeagueException(HttpStatus.CONFLICT, team.getName() + " is not waiting for a decision.");
         }
-        long accepted = teams.findByStatusIn(List.of(TeamStatus.ACCEPTED)).size();
+        long accepted = acceptedCount(leagueId);
         if (accepted >= league.getLeagueSize()) {
             throw new LeagueException(HttpStatus.CONFLICT,
                     "The league is full at " + league.getLeagueSize() + " teams. Raise the league size first.");
         }
         team.setStatus(TeamStatus.ACCEPTED);
-        log("ACCEPT", team.getName() + " joined the league");
+        log(leagueId, "ACCEPT", team.getName() + " joined the league");
         return team;
     }
 
     @Transactional
-    public Team reject(long teamId) {
-        requireStatus(league(), LeagueStatus.REGISTRATION, "Players can only be turned down before the draft.");
-        Team team = findTeam(teamId);
+    public Team reject(int leagueId, long teamId) {
+        requireStatus(league(leagueId), LeagueStatus.REGISTRATION, "Players can only be turned down before the draft.");
+        Team team = findTeam(leagueId, teamId);
         if (team.getStatus() != TeamStatus.PENDING) {
             throw new LeagueException(HttpStatus.CONFLICT, team.getName() + " is not waiting for a decision.");
         }
         team.setStatus(TeamStatus.REJECTED);
-        log("REJECT", team.getName() + " was turned down");
+        log(leagueId, "REJECT", team.getName() + " was turned down");
         return team;
     }
 
+    // Name, size, draft time, first month and pick timer can change until the draft starts.
     @Transactional
-    public League updateSettings(String name, int leagueSize, Instant draftAt, String firstMonth) {
-        League league = league();
+    public League updateSettings(int leagueId, Settings settings) {
+        League league = league(leagueId);
         requireStatus(league, LeagueStatus.REGISTRATION, "Settings can only change before the draft.");
-        if (name == null || name.isBlank()) {
-            throw new LeagueException(HttpStatus.BAD_REQUEST, "The league needs a name.");
+        if (settings.seasonMonths() != null) {
+            requireSeasonMonths(settings.seasonMonths());
         }
-        if (leagueSize < MIN_SIZE || leagueSize > MAX_SIZE) {
-            throw new LeagueException(HttpStatus.BAD_REQUEST, "A league has " + MIN_SIZE + " to " + MAX_SIZE + " teams.");
+        apply(league, settings, acceptedCount(leagueId));
+        if (settings.seasonMonths() != null) {
+            league.setSeasonMonths(settings.seasonMonths());
         }
-        long accepted = teams.findByStatusIn(List.of(TeamStatus.ACCEPTED)).size();
-        if (accepted > leagueSize) {
-            throw new LeagueException(HttpStatus.CONFLICT,
-                    accepted + " players are already accepted. Choose a size of at least " + accepted + ".");
+        log(leagueId, "SETTINGS", "League \"" + league.getName() + "\": " + league.getLeagueSize() + " teams, "
+                + league.getPickSeconds() + " seconds a pick, draft "
+                + (league.getDraftAt() == null ? "started by hand" : "at " + league.getDraftAt())
+                + ", a " + league.getSeasonMonths() + "-month season from " + league.getFirstMonth());
+        return league;
+    }
+
+    // How long the season runs. It can change at any time before the season is over, but never so
+    // that a month which has already started (or finished) falls outside the season.
+    @Transactional
+    public League changeSeasonLength(int leagueId, int months) {
+        League league = league(leagueId);
+        requireSeasonMonths(months);
+        if (league.getStatus() == LeagueStatus.COMPLETE) {
+            throw new LeagueException(HttpStatus.CONFLICT, "The season is over, so its length is final.");
         }
-        if (draftAt != null && !draftAt.isAfter(clock.instant())) {
-            throw new LeagueException(HttpStatus.BAD_REQUEST, "Pick a draft time in the future.");
+        if (league.getStatus() == LeagueStatus.IN_SEASON && months <= league.getCurrentMonth()) {
+            throw new LeagueException(HttpStatus.CONFLICT, "Month " + (league.getCurrentMonth() + 1)
+                    + " is already live. The season needs at least " + (league.getCurrentMonth() + 1) + " months.");
         }
-        YearMonth first = parseMonth(firstMonth);
-        league.setName(name.trim());
-        league.setLeagueSize(leagueSize);
-        league.setDraftAt(draftAt);
-        league.setFirstMonth(first.toString());
-        log("SETTINGS", "League \"" + league.getName() + "\": " + leagueSize + " teams, draft "
-                + (draftAt == null ? "started by hand" : "at " + draftAt) + ", season from " + first);
+        int before = league.getSeasonMonths();
+        league.setSeasonMonths(months);
+        log(leagueId, "LENGTH", "Season length changed from " + before + " to " + months + " months");
         return league;
     }
 
     @Transactional
-    public void log(String action, String detail) {
-        audit.save(new LeagueAudit(clock.instant(), action, detail));
+    public void log(int leagueId, String action, String detail) {
+        audit.save(new LeagueAudit(leagueId, clock.instant(), action, detail));
     }
 
     public static YearMonth parseMonth(String value) {
@@ -147,7 +190,49 @@ public class LeagueService {
         }
     }
 
-    private Team findTeam(long teamId) {
-        return teams.findById(teamId).orElseThrow(() -> new LeagueException(HttpStatus.NOT_FOUND, "No such team."));
+    // Checks and copies the settings every league shares onto the league.
+    private void apply(League league, Settings settings, long accepted) {
+        if (settings.pickSeconds() < 30 || settings.pickSeconds() > 600) {
+            throw new LeagueException(HttpStatus.BAD_REQUEST, "A pick has between 30 seconds and 10 minutes.");
+        }
+        if (settings.name() == null || settings.name().isBlank()) {
+            throw new LeagueException(HttpStatus.BAD_REQUEST, "The league needs a name.");
+        }
+        if (settings.name().trim().length() > 60) {
+            throw new LeagueException(HttpStatus.BAD_REQUEST, "League names are 60 characters or fewer.");
+        }
+        if (settings.leagueSize() < MIN_SIZE || settings.leagueSize() > MAX_SIZE) {
+            throw new LeagueException(HttpStatus.BAD_REQUEST, "A league has " + MIN_SIZE + " to " + MAX_SIZE + " teams.");
+        }
+        if (accepted > settings.leagueSize()) {
+            throw new LeagueException(HttpStatus.CONFLICT,
+                    accepted + " players are already accepted. Choose a size of at least " + accepted + ".");
+        }
+        if (settings.draftAt() != null && !settings.draftAt().isAfter(clock.instant())) {
+            throw new LeagueException(HttpStatus.BAD_REQUEST, "Pick a draft time in the future.");
+        }
+        YearMonth first = parseMonth(settings.firstMonth());
+        league.setName(settings.name().trim());
+        league.setLeagueSize(settings.leagueSize());
+        league.setDraftAt(settings.draftAt());
+        league.setFirstMonth(first.toString());
+        league.setPickSeconds(settings.pickSeconds());
+    }
+
+    private static void requireSeasonMonths(int months) {
+        if (months < MIN_SEASON_MONTHS || months > MAX_SEASON_MONTHS) {
+            throw new LeagueException(HttpStatus.BAD_REQUEST,
+                    "A season runs " + MIN_SEASON_MONTHS + " to " + MAX_SEASON_MONTHS + " months.");
+        }
+    }
+
+    private long acceptedCount(int leagueId) {
+        return teams.findByLeagueIdAndStatusIn(leagueId, List.of(TeamStatus.ACCEPTED)).size();
+    }
+
+    private Team findTeam(int leagueId, long teamId) {
+        return teams.findById(teamId)
+                .filter(t -> t.getLeagueId() == leagueId)
+                .orElseThrow(() -> new LeagueException(HttpStatus.NOT_FOUND, "No such team in this league."));
     }
 }

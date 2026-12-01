@@ -26,22 +26,23 @@ class DraftDayScheduleTest {
     @Test
     void aDraftTimeInThePastIsRefused() {
         assertThrows(LeagueException.class, () ->
-                league.updateSettings("Late League", 8, Instant.now().minusSeconds(60), "2026-12"));
+                league.create(new LeagueService.Settings("Late League", 8, Instant.now().minusSeconds(60), "2026-12", 90, null)));
     }
 
     @Test
     void theDraftStartsByItselfAtTheSetTime() throws InterruptedException {
-        league.join("sched-player@league.test", "Scheduled Team");
-        league.accept(teams.findByOwnerEmailIgnoreCase("sched-player@league.test").orElseThrow().getId());
-        league.updateSettings("Scheduled League", 6, Instant.now().plusSeconds(3), "2026-12");
+        int id = league.create(new LeagueService.Settings("Scheduled League", 6, null, "2026-12", 90, null)).getId();
+        league.join(id, "sched-player@league.test", "Scheduled Team");
+        league.accept(id, teams.findByLeagueIdAndOwnerEmailIgnoreCase(id, "sched-player@league.test").orElseThrow().getId());
+        league.updateSettings(id, new LeagueService.Settings("Scheduled League", 6, Instant.now().plusSeconds(3), "2026-12", 90, null));
 
-        assertEquals(LeagueStatus.REGISTRATION, league.league().getStatus());
+        assertEquals(LeagueStatus.REGISTRATION, league.league(id).getStatus());
         long deadline = System.currentTimeMillis() + 20_000;
-        while (league.league().getStatus() == LeagueStatus.REGISTRATION && System.currentTimeMillis() < deadline) {
+        while (league.league(id).getStatus() == LeagueStatus.REGISTRATION && System.currentTimeMillis() < deadline) {
             Thread.sleep(200);
         }
-        assertEquals(LeagueStatus.DRAFTING, league.league().getStatus());
-        List<Team> seated = league.seatedTeams();
+        assertEquals(LeagueStatus.DRAFTING, league.league(id).getStatus());
+        List<Team> seated = league.seatedTeams(id);
         assertEquals(6, seated.size());
     }
 }

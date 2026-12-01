@@ -1,6 +1,11 @@
 package com.alphadraft.skeleton.league;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ForeignKey;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.ConstraintMode;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -20,6 +25,11 @@ public class CallSheet {
     @Column(nullable = false)
     private long teamId;
 
+    // The team this row belongs to. The column above stores the id; this association lets JPA load the team.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "teamId", insertable = false, updatable = false)
+    private Team team;
+
     @Column(nullable = false)
     private int monthIndex;
 
@@ -28,6 +38,10 @@ public class CallSheet {
 
     // "Submitted <time>", "Bot" or "Carried over" for audit and display.
     private String note;
+
+    // True once the month has started. Until then the player can change their calls at any time.
+    // Null on rows created before this column existed, which means not locked.
+    private Boolean locked;
 
     protected CallSheet() {
     }
@@ -39,9 +53,21 @@ public class CallSheet {
         this.note = note;
     }
 
-    public void lock(String note) {
+    // The player confirmed these calls. They can still change them until the month locks.
+    public void confirm(String note) {
         this.submitted = true;
         this.note = note;
+    }
+
+    // The month has started: these calls are final.
+    public void lockForMonth(String note) {
+        this.submitted = true;
+        this.locked = true;
+        this.note = note;
+    }
+
+    public boolean isLocked() {
+        return Boolean.TRUE.equals(locked);
     }
 
     public void unlock() {
@@ -49,6 +75,7 @@ public class CallSheet {
         this.note = null;
     }
 
+    public Team getTeam() { return team; }
     public long getId() { return id; }
     public long getTeamId() { return teamId; }
     public int getMonthIndex() { return monthIndex; }

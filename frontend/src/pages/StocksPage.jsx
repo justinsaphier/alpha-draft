@@ -10,13 +10,13 @@ import { useEffect, useState } from 'react';
 // The backend only shows the stock pool to signed-in users. Keying the pool by token gives
 // each signed-in user a fresh list, so signing out and in as someone else never shows the
 // previous user's data.
-function StocksPage() {
+function StocksPage({ leagueId = null }) {
   const { isSignedIn, isAdmin, token, signOut } = useAuth();
 
   return (
     <main className="page">
       {isSignedIn ? (
-        <StockPool key={token} token={token} isAdmin={isAdmin} onUnauthorized={signOut} />
+        <StockPool key={token} token={token} isAdmin={isAdmin} onUnauthorized={signOut} leagueId={leagueId} />
       ) : (
         <section className="welcome">
           <h1>Stock pool</h1>
@@ -30,20 +30,22 @@ function StocksPage() {
 // Layout only: stock data lives in useStocks, price data in usePrices.
 // Only admins get the add form, the price refresh and the Edit/Delete buttons. Hiding them is a
 // convenience: the backend still rejects a player's create, edit, delete or refresh with 403.
-function StockPool({ token, isAdmin, onUnauthorized }) {
+function StockPool({ token, isAdmin, onUnauthorized, leagueId }) {
   const { stocks, isLoading, error, actionError, addStock, editStock, removeStock } = useStocks(
     token,
     onUnauthorized,
   );
   const { pricesByStockId, status, refreshError, startRefresh } = usePrices(token, isAdmin, onUnauthorized);
   const [owners, setOwners] = useState({});
+  // Which team drafted each stock in the chosen league.
   useEffect(() => {
-    getOwners(token)
+    if (leagueId == null) return;
+    getOwners(leagueId, token)
       .then((rows) => {
         if (Array.isArray(rows)) setOwners(Object.fromEntries(rows.map((r) => [r.ticker, r.teamName])));
       })
       .catch(() => {});
-  }, [token]);
+  }, [leagueId, token]);
 
   return (
     <>

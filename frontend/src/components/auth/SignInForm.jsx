@@ -7,7 +7,7 @@ function errorMessage(err) {
   return fieldMessage || err?.message || 'Could not sign in. Please try again.';
 }
 
-function SignInForm() {
+function SignInForm({ onForgotPassword }) {
   const { signIn } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -51,6 +51,11 @@ function SignInForm() {
       <button type="submit" disabled={isSubmitting}>
         {isSubmitting ? 'Signing in…' : 'Sign in'}
       </button>
+      {onForgotPassword && (
+        <button type="button" className="text-link" onClick={onForgotPassword}>
+          Forgot password?
+        </button>
+      )}
     </form>
   );
 }

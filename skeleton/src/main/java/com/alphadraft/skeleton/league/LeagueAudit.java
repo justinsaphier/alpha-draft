@@ -17,6 +17,9 @@ public class LeagueAudit {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private long id;
 
+    // Nullable in the database only so rows from before multiple leagues can be moved over on startup.
+    private Integer leagueId;
+
     @Column(nullable = false)
     private Instant at;
 
@@ -29,13 +32,15 @@ public class LeagueAudit {
     protected LeagueAudit() {
     }
 
-    public LeagueAudit(Instant at, String action, String detail) {
+    public LeagueAudit(int leagueId, Instant at, String action, String detail) {
+        this.leagueId = leagueId;
         this.at = at;
         this.action = action;
         this.detail = detail;
     }
 
     public long getId() { return id; }
+    public int getLeagueId() { return leagueId == null ? League.LEGACY_ID : leagueId; }
     public Instant getAt() { return at; }
     public String getAction() { return action; }
     public String getDetail() { return detail; }

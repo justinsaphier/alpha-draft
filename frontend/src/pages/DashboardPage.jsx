@@ -1,15 +1,35 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import useLeague from '../hooks/useLeague.js';
-import { joinLeague } from '../services/leagueService.js';
+import { getLiveBreakdown, joinLeague } from '../services/leagueService.js';
 import { formatPrice } from '../utils/format.js';
 import { fmtPts, statusSentence } from '../utils/points.js';
 
 // Your team at a glance: where you stand, your roster with live closes, and the league's teams.
-function DashboardPage({ token, onUnauthorized }) {
-  const { summary, standings, error, isLoading, refresh } = useLeague(token, onUnauthorized);
+function DashboardPage({ leagueId, token, onUnauthorized, onOpenProfile }) {
+  const { summary, standings, error, isLoading, refresh } = useLeague(leagueId, token, onUnauthorized);
   const [teamName, setTeamName] = useState('');
   const [joinError, setJoinError] = useState(null);
   const [isJoining, setIsJoining] = useState(false);
+  const [live, setLive] = useState([]);
+
+  // This month's calls priced against today's closes; refreshed every minute while a month is live.
+  const isLive = summary?.status === 'IN_SEASON' && Boolean(summary?.myTeam);
+  useEffect(() => {
+    if (!isLive) return undefined;
+    let cancelled = false;
+    const load = () =>
+      getLiveBreakdown(leagueId, token)
+        .then((rows) => {
+          if (!cancelled && Array.isArray(rows)) setLive(rows);
+        })
+        .catch(() => {});
+    load();
+    const timer = setInterval(load, 60_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [isLive, leagueId, token]);
 
   if (isLoading && !summary) {
     return <p className="loading">Loading your league…</p>;
@@ -28,7 +48,7 @@ function DashboardPage({ token, onUnauthorized }) {
     setIsJoining(true);
     setJoinError(null);
     try {
-      await joinLeague(teamName, token);
+      await joinLeague(leagueId, teamName, token);
       setTeamName('');
       await refresh();
     } catch (err) {
@@ -45,6 +65,15 @@ function DashboardPage({ token, onUnauthorized }) {
           <p className="eyebrow">{summary.name}</p>
           <h1>{summary.myTeam ? summary.myTeam.name : 'Welcome to the league'}</h1>
           <p className="muted">{statusSentence(summary)}</p>
+          <p className="muted small">
+            A {summary.seasonMonths}-month season
+            {summary.monthLabels.length > 0 && `: ${summary.monthLabels[0]} to ${summary.monthLabels[summary.monthLabels.length - 1]}`}.
+          </p>
+          {summary.champion && (
+            <p className="champion">
+              <span aria-hidden="true">🏆</span> Champion: <strong>{summary.champion}</strong>
+            </p>
+          )}
         </div>
         {mine && (
           <div className="hero__stats">
@@ -80,6 +109,50 @@ function DashboardPage({ token, onUnauthorized }) {
       )}
       {summary.myRequest === 'REJECTED' && (
         <p className="notice notice--error">The admin turned down your request to join this league.</p>
+      )}
+
+      {isLive && live.length > 0 && (
+        <section className="panel">
+          <div className="panel__head">
+            <h2>{summary.monthLabels[summary.currentMonth]}, live</h2>
+            <span className={`stat__value ${live.reduce((s, r) => s + r.points, 0) >= 0 ? 'pos' : 'neg'}`}>
+              {fmtPts(live.reduce((s, r) => s + r.points, 0))} points
+            </span>
+          </div>
+          <div className="table-wrap">
+            <table className="standings">
+              <thead>
+                <tr>
+                  <th>Ticker</th>
+                  <th>Call</th>
+                  <th className="num">Start</th>
+                  <th className="num">Now</th>
+                  <th className="num">Return</th>
+                  <th className="num">Points</th>
+                </tr>
+              </thead>
+              <tbody>
+                {live.map((row) => (
+                  <tr key={row.ticker}>
+                    <td className="mono strong">
+                      {row.ticker}
+                      {row.levered && <span className="badge">2x</span>}
+                    </td>
+                    <td>
+                      <span className={`pill ${row.direction === 'LONG' ? 'pill--long' : 'pill--short'}`}>
+                        {row.direction === 'LONG' ? 'Long' : 'Short'}
+                      </span>
+                    </td>
+                    <td className="num">{formatPrice(row.startPrice) || '—'}</td>
+                    <td className="num">{formatPrice(row.livePrice) || '—'}</td>
+                    <td className="num">{row.livePrice == null ? '—' : `${row.returnPct >= 0 ? '+' : ''}${row.returnPct.toFixed(2)}%`}</td>
+                    <td className={`num ${row.points >= 0 ? 'pos' : 'neg'}`}>{fmtPts(row.points)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
 
       {summary.myTeam && (
@@ -119,7 +192,13 @@ function DashboardPage({ token, onUnauthorized }) {
           {summary.teams.map((team) => (
             <li key={team.id}>
               <span className="dot" style={{ background: team.color }} aria-hidden="true" />
-              {team.name}
+              {team.ownerId != null && onOpenProfile ? (
+                <button type="button" className="text-link" onClick={() => onOpenProfile(team.ownerId)}>
+                  {team.name}
+                </button>
+              ) : (
+                team.name
+              )}
               {team.bot && <span className="badge">bot</span>}
             </li>
           ))}
