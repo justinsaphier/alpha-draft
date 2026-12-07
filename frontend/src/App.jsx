@@ -3,8 +3,15 @@ import './App.css';
 import AuthPanel from './components/auth/AuthPanel.jsx';
 import ResetPasswordForm from './components/auth/ResetPasswordForm.jsx';
 import NavTabs from './components/NavTabs.jsx';
+import BrandMark from './components/layout/BrandMark.jsx';
+import Landing from './components/layout/Landing.jsx';
+import MarketStatus from './components/layout/MarketStatus.jsx';
+import ThemeToggle from './components/layout/ThemeToggle.jsx';
+import TickerTape from './components/layout/TickerTape.jsx';
 import { AuthProvider, useAuth } from './auth/AuthContext.jsx';
+import useHoldingsTape from './hooks/useHoldingsTape.js';
 import useLeagues from './hooks/useLeagues.js';
+import useTheme from './hooks/useTheme.js';
 import AdminPage from './pages/AdminPage.jsx';
 import CallsPage from './pages/CallsPage.jsx';
 import ComparePage from './pages/ComparePage.jsx';
@@ -44,6 +51,8 @@ function Shell() {
   const [profileUserId, setProfileUserId] = useState(null);
   const [resetToken, setResetToken] = useState(readResetToken);
   const { leagues, leagueId, isLoading, chooseLeague, reload } = useLeagues(isSignedIn ? token : null, signOut);
+  const { theme, toggle: toggleTheme } = useTheme();
+  const tape = useHoldingsTape(isSignedIn ? leagueId : null, token);
   // A non-admin never sees the admin page, even if it was the last tab chosen (for example before sign-out).
   const view = chosenView === 'admin' && !isAdmin ? 'dashboard' : chosenView;
 
@@ -68,12 +77,17 @@ function Shell() {
   return (
     <div className="app">
       <header className="app-header">
-        <div className="brand">
-          <span className="brand__mark" aria-hidden="true">α</span>
-          <span className="brand__name">Alpha Draft</span>
+        <div className="app-header__left">
+          <BrandMark />
+          <MarketStatus />
         </div>
-        <AuthPanel onOpenProfile={() => changeView('profile')} />
+        <div className="app-header__right">
+          <ThemeToggle theme={theme} onToggle={toggleTheme} />
+          {isSignedIn && <AuthPanel onOpenProfile={() => changeView('profile')} />}
+        </div>
       </header>
+
+      {isSignedIn && <TickerTape items={tape} />}
 
       {isSignedIn && (
         <NavTabs
@@ -101,7 +115,7 @@ function Shell() {
       {isSignedIn ? (
         <main className="page" key={`${token}-${leagueId}`}>
           {needsLeague && !isLoading && (
-            <section className="panel">
+            <section className="panel empty-state">
               <h2>No league yet</h2>
               <p className="muted">
                 {isAdmin ? 'Create the first league on the Admin tab.' : 'There are no leagues yet. Check back once the admin has created one.'}
@@ -141,15 +155,7 @@ function Shell() {
           )}
         </main>
       ) : (
-        !resetToken && (
-          <main className="page">
-            <section className="welcome">
-              <h1>Alpha Draft</h1>
-              <p>Draft a roster of S&amp;P 500 stocks, make monthly long and short calls, and climb the league table.</p>
-              <p>Sign in or create an account to join.</p>
-            </section>
-          </main>
-        )
+        !resetToken && <Landing />
       )}
     </div>
   );

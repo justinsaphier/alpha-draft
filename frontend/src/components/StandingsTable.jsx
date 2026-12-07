@@ -30,18 +30,21 @@ function StandingsTable({ standings, monthLabels, selectedId, onSelect }) {
               className={[onSelect ? 'is-clickable' : '', row.teamId === selectedId ? 'is-selected' : ''].join(' ')}
               onClick={onSelect ? () => onSelect(row.teamId) : undefined}
             >
-              <td>{row.rank}</td>
+              <td>
+                <span className={`rank ${row.rank <= 3 ? `rank--${row.rank}` : ''}`}>{row.rank}</span>
+              </td>
               <td>
                 <span className="dot" style={{ background: row.color }} aria-hidden="true" />
                 {row.name}
                 {row.bot && <span className="badge">bot</span>}
               </td>
-              {row.monthly.map((points, i) => (
-                <td key={i} className={`num ${points >= 0 ? 'pos' : 'neg'}`}>
+              {/* monthly only holds finished months, so pad to one cell per month header. */}
+              {monthLabels.map((_, i) => row.monthly?.[i] ?? null).map((points, i) => (
+                <td key={i} className={`num ${points == null ? 'muted' : points >= 0 ? 'pos' : 'neg'}`}>
                   {fmtPts(points)}
                 </td>
               ))}
-              <td className="num">{row.live == null ? '—' : fmtPts(row.live)}</td>
+              <td className={`num ${row.live == null ? '' : row.live >= 0 ? 'pos' : 'neg'}`}>{row.live == null ? '—' : fmtPts(row.live)}</td>
               <td className={`num strong ${row.total >= 0 ? 'pos' : 'neg'}`}>{fmtPts(row.total)}</td>
               <td className="num">{fmtPts(row.best)}</td>
             </tr>
