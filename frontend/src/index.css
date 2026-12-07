@@ -1,33 +1,33 @@
 /* Design tokens. Dark is the default; data-theme="light" on <html> switches to light.
    IBM Plex Sans for text, IBM Plex Mono for tickers and prices, so columns of prices line up.
-   Flat surfaces, hairline borders, square corners; gains and losses use TradingView's colours. */
+   Forest green surfaces with a brass accent (cream in light mode); flat, hairline borders. */
 
 :root {
-  --bg: #0b0c0e;
-  --surface: #121417;
-  --surface-2: #181b1f;
-  --surface-3: #1f2328;
-  --border: #23272d;
-  --border-strong: #31363e;
-  --text: #b3b9c2;
-  --text-h: #eceef1;
-  --muted: #7c838e;
-  --accent: #f0a030;
-  --accent-hover: #f5b552;
-  --accent-soft: rgba(240, 160, 48, 0.12);
-  --accent-text: #111111;
-  --positive: #26a69a;
-  --positive-soft: rgba(38, 166, 154, 0.14);
-  --danger: #ef5350;
-  --danger-soft: rgba(239, 83, 80, 0.13);
-  --gold: #f0a030;
-  --focus: 0 0 0 2px rgba(240, 160, 48, 0.55);
+  --bg: #0c1a14;
+  --surface: #12241b;
+  --surface-2: #172c22;
+  --surface-3: #1d3529;
+  --border: #20382b;
+  --border-strong: #2d4a3a;
+  --text: #b9c9bf;
+  --text-h: #e8efe9;
+  --muted: #7f9488;
+  --accent: #d8c08a;
+  --accent-hover: #e6d3a6;
+  --accent-soft: rgba(216, 192, 138, 0.12);
+  --accent-text: #0c1a14;
+  --positive: #4cc38a;
+  --positive-soft: rgba(76, 195, 138, 0.14);
+  --danger: #e0604f;
+  --danger-soft: rgba(224, 96, 79, 0.14);
+  --gold: #d8c08a;
+  --focus: 0 0 0 2px rgba(216, 192, 138, 0.55);
   --radius: 4px;
   --radius-sm: 3px;
   --shadow: none;
   --shadow-lg: 0 12px 32px -12px rgba(0, 0, 0, 0.6);
-  --header-bg: #0f1113;
-  --chart-grid: #1b1e22;
+  --header-bg: #0f2018;
+  --chart-grid: #17291f;
 
   --sans: 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif;
   --mono: 'IBM Plex Mono', SFMono-Regular, Consolas, monospace;
@@ -44,29 +44,29 @@
 }
 
 :root[data-theme='light'] {
-  --bg: #f4f4f2;
-  --surface: #ffffff;
-  --surface-2: #f7f7f5;
-  --surface-3: #eeeeeb;
-  --border: #e1e1dc;
-  --border-strong: #cbcbc4;
-  --text: #3d4249;
-  --text-h: #111417;
-  --muted: #6d737c;
-  --accent: #b45309;
-  --accent-hover: #92400e;
-  --accent-soft: rgba(180, 83, 9, 0.08);
+  --bg: #f6f3ea;
+  --surface: #fffdf7;
+  --surface-2: #f9f6ee;
+  --surface-3: #f0ebdf;
+  --border: #e3dccb;
+  --border-strong: #cfc6b0;
+  --text: #2f3d35;
+  --text-h: #10241a;
+  --muted: #6b7a70;
+  --accent: #8a6d2f;
+  --accent-hover: #6f5624;
+  --accent-soft: rgba(138, 109, 47, 0.1);
   --accent-text: #ffffff;
-  --positive: #089981;
-  --positive-soft: rgba(8, 153, 129, 0.1);
-  --danger: #e03e3e;
-  --danger-soft: rgba(224, 62, 62, 0.09);
-  --gold: #b45309;
-  --focus: 0 0 0 2px rgba(180, 83, 9, 0.4);
+  --positive: #1f8a5a;
+  --positive-soft: rgba(31, 138, 90, 0.1);
+  --danger: #c4443a;
+  --danger-soft: rgba(196, 68, 58, 0.09);
+  --gold: #8a6d2f;
+  --focus: 0 0 0 2px rgba(138, 109, 47, 0.4);
   --shadow: none;
   --shadow-lg: 0 12px 32px -16px rgba(0, 0, 0, 0.25);
-  --header-bg: #ffffff;
-  --chart-grid: #f0f0ed;
+  --header-bg: #fffdf7;
+  --chart-grid: #f1ece0;
   color-scheme: light;
 }
 
