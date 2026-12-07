@@ -4,7 +4,9 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import org.slf4j.Logger;
+import com.alphadraft.skeleton.price.PriceRefreshFinished;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -57,6 +59,13 @@ public class LeagueScheduler {
                 log.warn("{}: timer pick failed: {}", current.getName(), e.getMessage());
             }
         }
+    }
+
+    // As soon as the closing prices are in, close any month that is due. The free Render instance is
+    // often asleep at 8 PM, so this is the check that usually closes a month; the cron below is a backup.
+    @EventListener
+    public void onPricesRefreshed(PriceRefreshFinished event) {
+        closeMonthWhenDue();
     }
 
     // Every evening in New York: close each league's live month if it has ended and its prices are current.

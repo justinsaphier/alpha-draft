@@ -9,12 +9,15 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 // Runs EndOfDayPriceJob in the background, either on the weekday schedule (4:30 PM New York time)
-// or when an admin asks for a refresh. A full S&P 500 run takes about ten minutes, so the caller
-// gets an answer straight away and polls status() for progress. Only one run can be active at a time.
+// or when an admin or the daily GitHub Actions job asks for a refresh. A full S&P 500 run takes about
+// an hour, so the caller gets an answer straight away and polls status() for progress. Only one run
+// can be active at a time. When a run finishes, a PriceRefreshFinished event is published, so
+// leagues can close a month as soon as its prices are in.
 @Service
 public class PriceRefreshService {
 
@@ -25,6 +28,7 @@ public class PriceRefreshService {
     private final EndOfDayPriceJob job;
     private final ClosingPriceProvider provider;
     private final Executor executor;
+    private final ApplicationEventPublisher events;
     private final AtomicBoolean running = new AtomicBoolean(false);
 
     private volatile Instant lastStartedAt;
@@ -33,18 +37,24 @@ public class PriceRefreshService {
     private volatile String lastError;
 
     @Autowired
-    public PriceRefreshService(EndOfDayPriceJob job, ClosingPriceProvider provider) {
+    public PriceRefreshService(EndOfDayPriceJob job, ClosingPriceProvider provider, ApplicationEventPublisher events) {
         this(job, provider, Executors.newSingleThreadExecutor(r -> {
             Thread thread = new Thread(r, "end-of-day-prices");
             thread.setDaemon(true);
             return thread;
-        }));
+        }), events);
     }
 
     PriceRefreshService(EndOfDayPriceJob job, ClosingPriceProvider provider, Executor executor) {
+        this(job, provider, executor, event -> { });
+    }
+
+    PriceRefreshService(EndOfDayPriceJob job, ClosingPriceProvider provider, Executor executor,
+                        ApplicationEventPublisher events) {
         this.job = job;
         this.provider = provider;
         this.executor = executor;
+        this.events = events;
     }
 
     @Scheduled(cron = "${app.prices.cron:0 30 16 * * MON-FRI}", zone = "America/New_York")
@@ -83,8 +93,10 @@ public class PriceRefreshService {
     }
 
     private void runRefresh() {
+        boolean succeeded = false;
         try {
             lastStored = job.recordClosingPrices();
+            succeeded = true;
             log.info("End-of-day price refresh stored {} closing price(s)", lastStored);
         } catch (RuntimeException e) {
             lastError = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
@@ -92,6 +104,13 @@ public class PriceRefreshService {
         } finally {
             lastFinishedAt = Instant.now();
             running.set(false);
+        }
+        if (succeeded) {
+            try {
+                events.publishEvent(new PriceRefreshFinished(lastStored));
+            } catch (RuntimeException e) {
+                log.warn("A listener for the finished price refresh failed: {}", e.getMessage());
+            }
         }
     }
 

@@ -30,6 +30,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 //   /admin/**                         ADMIN only (creating leagues, league decisions, season, prices)
 //   /auth/forgot-password, /auth/reset-password are part of /auth/** (anyone)
 //   GET /health                       anyone (uptime pings; also keeps the database active)
+//   /prices/scheduled                 no sign-in; the controller checks the X-Cron-Token header instead
 // No token or a bad token -> 401. Signed in without the needed role -> 403.
 @Configuration
 public class SecurityConfig {
@@ -50,6 +51,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/auth/**", "/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/health").permitAll()
+                        .requestMatchers("/prices/scheduled").permitAll()
                         .requestMatchers(HttpMethod.GET, "/stocks", "/stocks/**").authenticated()
                         .requestMatchers(HttpMethod.GET, "/prices/**").authenticated()
                         .requestMatchers(HttpMethod.POST, "/prices/refresh").hasRole("ADMIN")
