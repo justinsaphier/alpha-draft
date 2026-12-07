@@ -1,30 +1,17 @@
-import {
-  ArrowLeftRight,
-  Award,
-  Gauge,
-  LayoutGrid,
-  ListChecks,
-  Shield,
-  Trophy,
-  UserRound,
-  Users,
-  Wallet,
-} from 'lucide-react';
-
 // The app's sections. The first group is about the league chosen in the picker; Admin only appears for admins.
 export const VIEWS = [
-  { id: 'dashboard', label: 'Dashboard', icon: Gauge },
-  { id: 'calls', label: 'My calls', icon: ListChecks },
-  { id: 'leaderboard', label: 'Leaderboard', icon: Trophy },
-  { id: 'draft', label: 'Draft room', icon: LayoutGrid },
-  { id: 'pool', label: 'Stock pool', icon: Wallet },
-  { id: 'compare', label: 'Compare', icon: ArrowLeftRight },
-  { id: 'leagues', label: 'Leagues', icon: Users },
-  { id: 'trophies', label: 'Trophies', icon: Award },
-  { id: 'profile', label: 'Profile', icon: UserRound },
+  { id: 'dashboard', label: 'Dashboard' },
+  { id: 'calls', label: 'My calls' },
+  { id: 'leaderboard', label: 'Leaderboard' },
+  { id: 'draft', label: 'Draft room' },
+  { id: 'pool', label: 'Stock pool' },
+  { id: 'compare', label: 'Compare' },
+  { id: 'leagues', label: 'Leagues' },
+  { id: 'trophies', label: 'Trophies' },
+  { id: 'profile', label: 'Profile' },
 ];
 
-const ADMIN_VIEW = { id: 'admin', label: 'Admin', icon: Shield };
+const ADMIN_VIEW = { id: 'admin', label: 'Admin' };
 
 function NavTabs({ view, isAdmin, onChange, leagues = [], leagueId = null, onChooseLeague }) {
   const items = isAdmin ? [...VIEWS, ADMIN_VIEW] : VIEWS;
@@ -51,7 +38,6 @@ function NavTabs({ view, isAdmin, onChange, leagues = [], leagueId = null, onCho
             aria-current={view === item.id ? 'page' : undefined}
             onClick={() => onChange(item.id)}
           >
-            {item.icon && <item.icon size={15} aria-hidden="true" />}
             {item.label}
           </button>
         ))}

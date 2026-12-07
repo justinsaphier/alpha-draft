@@ -1,7 +1,6 @@
-import { Activity, Hash, TrendingUp, Trophy } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import HoldingsChart from '../components/charts/HoldingsChart.jsx';
-import PerformanceChart from '../components/charts/PerformanceChart.jsx';
+import DivergingBar from '../components/charts/DivergingBar.jsx';
+import SeasonChart from '../components/charts/SeasonChart.jsx';
 import useLeague from '../hooks/useLeague.js';
 import { getLiveBreakdown, joinLeague } from '../services/leagueService.js';
 import { formatPrice } from '../utils/format.js';
@@ -80,42 +79,28 @@ function DashboardPage({ leagueId, token, onUnauthorized, onOpenProfile }) {
         </div>
         {mine && (
           <div className="hero__stats">
-            <Stat icon={Hash} label="Rank" value={`#${mine.rank}`} hint={`of ${standings.length}`} />
-            <Stat icon={TrendingUp} label="Season points" value={fmtPts(mine.total)} tone={mine.total >= 0 ? 'pos' : 'neg'} />
+            <Stat label="Rank" value={`#${mine.rank}`} hint={`of ${standings.length}`} />
+            <Stat label="Season points" value={fmtPts(mine.total)} tone={mine.total >= 0 ? 'pos' : 'neg'} />
             <Stat
-              icon={Activity}
               label="Live month"
               value={mine.live == null ? '—' : fmtPts(mine.live)}
               tone={mine.live == null ? '' : mine.live >= 0 ? 'pos' : 'neg'}
             />
-            <Stat icon={Trophy} label="Best month" value={fmtPts(mine.best)} />
+            <Stat label="Best month" value={fmtPts(mine.best)} />
           </div>
         )}
       </section>
 
       {standings.length > 0 && (summary.status === 'IN_SEASON' || summary.status === 'COMPLETE') && (
-        <div className={`chart-grid-layout ${isLive && live.length > 0 ? '' : 'is-single'}`}>
-          <section className="panel">
-            <div className="panel__head">
-              <div>
-                <h2>Season race</h2>
-                <p className="muted small">Running points total for every team{summary.myTeam ? '; yours is the bold line' : ''}.</p>
-              </div>
+        <section className="panel">
+          <div className="panel__head">
+            <div>
+              <h2>Season race</h2>
+              <p className="muted small">Running points total by team{summary.myTeam ? '. Your team is the heavy line' : ''}.</p>
             </div>
-            <PerformanceChart standings={standings} monthLabels={summary.monthLabels} myTeamId={summary.myTeam?.id} />
-          </section>
-          {isLive && live.length > 0 && (
-            <section className="panel">
-              <div className="panel__head">
-                <div>
-                  <h2>Points by holding</h2>
-                  <p className="muted small">{summary.monthLabels[summary.currentMonth]}, against the latest close.</p>
-                </div>
-              </div>
-              <HoldingsChart live={live} />
-            </section>
-          )}
-        </div>
+          </div>
+          <SeasonChart standings={standings} monthLabels={summary.monthLabels} myTeamId={summary.myTeam?.id} />
+        </section>
       )}
 
       {!summary.myTeam && summary.status === 'REGISTRATION' && !summary.myRequest && (
@@ -163,6 +148,7 @@ function DashboardPage({ leagueId, token, onUnauthorized, onOpenProfile }) {
                   <th className="num">Now</th>
                   <th className="num">Return</th>
                   <th className="num">Points</th>
+                  <th className="bar-col"><span className="sr-only">Contribution</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -181,6 +167,9 @@ function DashboardPage({ leagueId, token, onUnauthorized, onOpenProfile }) {
                     <td className="num">{formatPrice(row.livePrice) || '—'}</td>
                     <td className="num">{row.livePrice == null ? '—' : `${row.returnPct >= 0 ? '+' : ''}${row.returnPct.toFixed(2)}%`}</td>
                     <td className={`num ${row.points >= 0 ? 'pos' : 'neg'}`}>{fmtPts(row.points)}</td>
+                    <td className="bar-col">
+                      <DivergingBar value={row.points} values={live.map((r) => r.points)} />
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -245,13 +234,10 @@ function DashboardPage({ leagueId, token, onUnauthorized, onOpenProfile }) {
   );
 }
 
-function Stat({ icon: Icon, label, value, tone, hint }) {
+function Stat({ label, value, tone, hint }) {
   return (
     <div className="stat">
-      <span className="stat__label">
-        {Icon && <Icon size={13} aria-hidden="true" />}
-        {label}
-      </span>
+      <span className="stat__label">{label}</span>
       <span className={`stat__value ${tone ?? ''}`}>
         {value}
         {hint && <span className="stat__hint">{hint}</span>}

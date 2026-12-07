@@ -1,4 +1,3 @@
-import { TrendingDown, TrendingUp } from 'lucide-react';
 import { formatPrice } from '../../utils/format.js';
 
 // A scrolling strip of your holdings with this month's return, like the tape on a market site.
@@ -21,7 +20,7 @@ function TickerTape({ items, label = 'Your holdings, month to date' }) {
             <span className="ticker-tape__price">{formatPrice(item.price) || '—'}</span>
             {hasReturn && (
               <span className={`ticker-tape__change ${up ? 'pos' : 'neg'}`}>
-                {up ? <TrendingUp size={13} aria-hidden="true" /> : <TrendingDown size={13} aria-hidden="true" />}
+                <span className="ticker-tape__arrow" aria-hidden="true">{up ? '▲' : '▼'}</span>
                 {`${up ? '+' : ''}${Number(item.returnPct).toFixed(2)}%`}
               </span>
             )}

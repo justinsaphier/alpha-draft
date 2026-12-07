@@ -1,42 +1,47 @@
-import { cumulativeSeries, pointsByHolding, totalsByTeam } from './chartData.js';
+import { barWidth, fillDays, seasonSeries } from './chartData.js';
 
-const months = ['Dec 2026', 'Jan 2027', 'Feb 2027'];
+const months = ['Oct 2026', 'Nov 2026', 'Dec 2026', 'Jan 2027'];
 const standings = [
-  { teamId: 1, name: 'Bulls', color: '#0f0', monthly: [4, 2.5, null], live: 1.25, total: 6.5 },
-  { teamId: 2, name: 'Bears', color: '#f00', monthly: [-1, 3, null], live: -0.5, total: 2 },
+  { teamId: 1, monthly: [4, 2.5], live: 1.25 },
+  { teamId: 2, monthly: [-1, 3], live: -0.5 },
 ];
 
-test('running totals start at zero, add each finished month, and end with the live month', () => {
-  expect(cumulativeSeries(standings, months)).toEqual([
-    { label: 'Start', 1: 0, 2: 0 },
-    { label: 'Dec 2026', 1: 4, 2: -1 },
-    { label: 'Jan 2027', 1: 6.5, 2: 2 },
-    { label: 'Live', 1: 7.75, 2: 1.5 },
+test('each team runs from 0 at the season start through every finished month to today', () => {
+  const series = seasonSeries(standings, months, new Date(2026, 11, 7));
+  expect(series[1]).toEqual([
+    { time: '2026-10-01', value: 0 },
+    { time: '2026-10-31', value: 4 },
+    { time: '2026-11-30', value: 6.5 },
+    { time: '2026-12-07', value: 7.75 },
   ]);
+  expect(series[2].map((p) => p.value)).toEqual([0, -1, 2, 1.5]);
 });
 
-test('no live row before the season, and nothing at all without teams', () => {
-  const preseason = standings.map((row) => ({ ...row, monthly: [null, null, null], live: null }));
-  expect(cumulativeSeries(preseason, months)).toEqual([{ label: 'Start', 1: 0, 2: 0 }]);
-  expect(cumulativeSeries([], months)).toEqual([]);
-  expect(cumulativeSeries(undefined, months)).toEqual([]);
+test('no live point before the season, and nothing without teams or a readable first month', () => {
+  const preseason = [{ teamId: 1, monthly: [], live: null }];
+  expect(seasonSeries(preseason, months, new Date(2026, 8, 20))).toEqual({ 1: [{ time: '2026-10-01', value: 0 }] });
+  expect(seasonSeries([], months)).toEqual({});
+  expect(seasonSeries(standings, ['Someday'])).toEqual({});
 });
 
-test('team totals include live points and are sorted best first', () => {
-  expect(totalsByTeam([standings[1], standings[0]])).toEqual([
-    { teamId: 1, name: 'Bulls', color: '#0f0', points: 7.75 },
-    { teamId: 2, name: 'Bears', color: '#f00', points: 1.5 },
-  ]);
-  expect(totalsByTeam(null)).toEqual([]);
+test('bar widths are scaled so the largest value fills half the track', () => {
+  expect(barWidth(10, [10, -5, 2])).toBe(50);
+  expect(barWidth(-5, [10, -5, 2])).toBe(25);
+  expect(barWidth(3, [0, 0])).toBe(0);
 });
 
-test('holdings are sorted by points and keep the 2x flag', () => {
-  const live = [
-    { ticker: 'XOM', points: -1.234, levered: false },
-    { ticker: 'NVDA', points: 6.5, levered: true },
-  ];
-  expect(pointsByHolding(live)).toEqual([
-    { ticker: 'NVDA', points: 6.5, levered: true },
-    { ticker: 'XOM', points: -1.23, levered: false },
+test('fills one point per day on a straight line between the given points', () => {
+  const daily = fillDays([
+    { time: '2026-10-30', value: 0 },
+    { time: '2026-11-02', value: 3 },
+    { time: '2026-11-03', value: 1 },
   ]);
+  expect(daily).toEqual([
+    { time: '2026-10-30', value: 0 },
+    { time: '2026-10-31', value: 1 },
+    { time: '2026-11-01', value: 2 },
+    { time: '2026-11-02', value: 3 },
+    { time: '2026-11-03', value: 1 },
+  ]);
+  expect(fillDays([{ time: '2026-10-01', value: 0 }])).toHaveLength(1);
 });

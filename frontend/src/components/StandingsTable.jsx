@@ -1,4 +1,5 @@
 import { fmtPts } from '../utils/points.js';
+import DivergingBar from './charts/DivergingBar.jsx';
 
 // The league table: rank, team, one column per finished month, the live month and the season total.
 // Clicking a row selects that team (when onSelect is given).
@@ -20,6 +21,7 @@ function StandingsTable({ standings, monthLabels, selectedId, onSelect }) {
             ))}
             <th className="num">Live</th>
             <th className="num">Total</th>
+            <th className="bar-col"><span className="sr-only">Total, as a bar</span></th>
             <th className="num">Best</th>
           </tr>
         </thead>
@@ -46,6 +48,9 @@ function StandingsTable({ standings, monthLabels, selectedId, onSelect }) {
               ))}
               <td className={`num ${row.live == null ? '' : row.live >= 0 ? 'pos' : 'neg'}`}>{row.live == null ? '—' : fmtPts(row.live)}</td>
               <td className={`num strong ${row.total >= 0 ? 'pos' : 'neg'}`}>{fmtPts(row.total)}</td>
+              <td className="bar-col">
+                <DivergingBar value={row.total} values={standings.map((r) => r.total)} />
+              </td>
               <td className="num">{fmtPts(row.best)}</td>
             </tr>
           ))}

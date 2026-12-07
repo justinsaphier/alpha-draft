@@ -15,7 +15,7 @@ test('a row has one cell per month header, with dashes for months not yet scored
 
   expect(cells).toHaveLength(headers.length);
   expect(cells.slice(2, 6)).toEqual(['+3.5', '-1.3', '—', '—']);
-  expect(cells.slice(6)).toEqual(['+0.5', '+2.3', '+3.5']);
+  expect(cells.slice(6)).toEqual(['+0.5', '+2.3', '', '+3.5']);
 });
 
 test('the top three ranks get medal styles', () => {

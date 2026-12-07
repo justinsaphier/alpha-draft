@@ -1,4 +1,3 @@
-import { LogOut } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import ForgotPasswordForm from './ForgotPasswordForm.jsx';
@@ -29,7 +28,6 @@ function AuthPanel({ onOpenProfile }) {
           <span className={`role-chip role-chip--${user.role.toLowerCase()}`}>{user.role}</span>
         </p>
         <button type="button" className="button button--quiet button--small" onClick={signOut}>
-          <LogOut size={14} aria-hidden="true" />
           Sign out
         </button>
       </section>

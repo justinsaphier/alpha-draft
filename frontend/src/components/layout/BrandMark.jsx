@@ -1,21 +1,15 @@
-// The Alpha Draft logo: a rising line in a rounded tile, with the wordmark beside it.
+// The Alpha Draft logo: a solid square monogram with a geometric "A", beside a spaced wordmark.
 function BrandMark({ compact = false }) {
   return (
     <div className="brand">
-      <svg className="brand__mark" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
-        <defs>
-          <linearGradient id="brand-tile" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#3b82f6" />
-            <stop offset="1" stopColor="#16c784" />
-          </linearGradient>
-        </defs>
-        <rect width="32" height="32" rx="8" fill="url(#brand-tile)" />
-        <path d="M7 21.5l5.5-5.5 4 3.5L25 11" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M20 11h5v5" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+      <svg className="brand__mark" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+        <rect className="brand__tile" width="24" height="24" rx="2" />
+        <path className="brand__glyph" d="M6.25 19.25 12 5l5.75 14.25M8.75 14h6.5" />
       </svg>
       {!compact && (
         <span className="brand__name">
-          Alpha<span className="brand__accent">Draft</span>
+          <span className="brand__alpha">ALPHA</span>
+          <span className="brand__draft">DRAFT</span>
         </span>
       )}
     </div>
