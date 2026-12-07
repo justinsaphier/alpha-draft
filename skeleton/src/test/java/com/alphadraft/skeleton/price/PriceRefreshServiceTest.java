@@ -168,4 +168,47 @@ class PriceRefreshServiceTest {
         assertThrows(java.util.concurrent.RejectedExecutionException.class, refresh::start);
         assertFalse(refresh.status().running());
     }
+
+    @Test
+    void aFinishedRunPublishesAnEventWithTheNumberStored() {
+        ManualExecutor executor = new ManualExecutor();
+        List<Object> published = new ArrayList<>();
+        FixedProvider provider = new FixedProvider(true);
+        PriceRefreshService refresh = new PriceRefreshService(
+                new EndOfDayPriceJob(new FakeStockRepository(), new NoopPrices(), provider, 0),
+                provider, executor, published::add);
+
+        refresh.start();
+        assertTrue(published.isEmpty());
+        executor.runAll();
+
+        assertEquals(List.of(new PriceRefreshFinished(0)), published);
+    }
+
+    @Test
+    void aFailedRunPublishesNoEventAndAFailingListenerDoesNotBreakTheService() {
+        ManualExecutor executor = new ManualExecutor();
+        List<Object> published = new ArrayList<>();
+        FixedProvider provider = new FixedProvider(true);
+        PriceRefreshService broken = new PriceRefreshService(
+                new EndOfDayPriceJob(new FakeStockRepository(), new NoopPrices(), provider, 0) {
+                    @Override
+                    public int recordClosingPrices() {
+                        throw new IllegalStateException("database unavailable");
+                    }
+                }, provider, executor, published::add);
+        broken.start();
+        executor.runAll();
+        assertTrue(published.isEmpty());
+
+        PriceRefreshService throwingListener = new PriceRefreshService(
+                new EndOfDayPriceJob(new FakeStockRepository(), new NoopPrices(), provider, 0),
+                provider, executor, event -> {
+                    throw new IllegalStateException("listener failed");
+                });
+        throwingListener.start();
+        executor.runAll();
+        assertFalse(throwingListener.status().running());
+        assertNull(throwingListener.status().lastError());
+    }
 }

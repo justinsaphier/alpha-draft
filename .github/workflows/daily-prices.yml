@@ -1,0 +1,76 @@
+name: daily-prices
+
+# Stores every stock's closing price each weekday. The backend has its own 4:30 PM cron, but the free
+# Render instance is usually asleep then (GitHub runs keep-alive.yml every few hours, not every 10
+# minutes), so this job wakes the backend after the close, starts the refresh through
+# POST /prices/scheduled, and polls its status until the run is done. The polling also keeps Render
+# awake for the ~1 hour a full S&P 500 run takes (Twelve Data's free tier: 8 calls a minute).
+#
+# Times are UTC. 21:40 UTC is 4:40 PM New York time in winter and 5:40 PM in summer; the 00:10 UTC
+# run is a backup in case GitHub delays or drops the first. A second run on the same evening skips
+# every stock that already has today's close, so it costs no API calls.
+#
+# Needs the repository secret PRICE_CRON_TOKEN, set to the same value as PRICE_CRON_TOKEN on Render.
+on:
+  schedule:
+    - cron: "40 21 * * 1-5"
+    - cron: "10 0 * * 2-6"
+  workflow_dispatch:
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 130
+    env:
+      API: https://alpha-draft-api.onrender.com
+      TOKEN: ${{ secrets.PRICE_CRON_TOKEN }}
+    steps:
+      - name: Wake the backend
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 90 "$API/health" || echo 000)
+            echo "attempt $attempt: /health HTTP $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 20
+          done
+          echo "::error::The backend did not wake up"
+          exit 1
+
+      - name: Start the price refresh
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Set the PRICE_CRON_TOKEN repository secret (and the same value on Render)"
+            exit 1
+          fi
+          code=$(curl -s -o body.json -w "%{http_code}" --max-time 60 -X POST \
+            -H "X-Cron-Token: $TOKEN" "$API/prices/scheduled" || echo 000)
+          echo "POST /prices/scheduled HTTP $code: $(cat body.json 2>/dev/null)"
+          case "$code" in
+            202|409) exit 0 ;;
+            404) echo "::error::PRICE_CRON_TOKEN is not set on Render" ;;
+            401) echo "::error::PRICE_CRON_TOKEN differs between GitHub and Render" ;;
+            503) echo "::error::TWELVE_DATA_API_KEY is not set on Render" ;;
+            *) echo "::error::Unexpected answer from the backend" ;;
+          esac
+          exit 1
+
+      - name: Wait for the refresh to finish
+        run: |
+          # 30 checks, 4 minutes apart: up to 2 hours. Each check also keeps Render awake.
+          for check in $(seq 1 30); do
+            sleep 240
+            code=$(curl -s -o status.json -w "%{http_code}" --max-time 90 \
+              -H "X-Cron-Token: $TOKEN" "$API/prices/scheduled" || echo 000)
+            echo "check $check: HTTP $code $(cat status.json 2>/dev/null)"
+            if [ "$code" = "200" ] && [ "$(jq -r .running status.json)" = "false" ]; then
+              error=$(jq -r '.lastError // empty' status.json)
+              if [ -n "$error" ]; then
+                echo "::error::The price refresh failed: $error"
+                exit 1
+              fi
+              echo "Stored $(jq -r .lastStored status.json) new closing price(s)"
+              exit 0
+            fi
+          done
+          echo "::error::The price refresh did not finish within 2 hours"
+          exit 1
