@@ -1,4 +1,7 @@
+import { Activity, Hash, TrendingUp, Trophy } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import HoldingsChart from '../components/charts/HoldingsChart.jsx';
+import PerformanceChart from '../components/charts/PerformanceChart.jsx';
 import useLeague from '../hooks/useLeague.js';
 import { getLiveBreakdown, joinLeague } from '../services/leagueService.js';
 import { formatPrice } from '../utils/format.js';
@@ -77,12 +80,43 @@ function DashboardPage({ leagueId, token, onUnauthorized, onOpenProfile }) {
         </div>
         {mine && (
           <div className="hero__stats">
-            <Stat label="Rank" value={`#${mine.rank}`} />
-            <Stat label="Season points" value={fmtPts(mine.total)} tone={mine.total >= 0 ? 'pos' : 'neg'} />
-            <Stat label="Live month" value={mine.live == null ? '—' : fmtPts(mine.live)} tone={(mine.live ?? 0) >= 0 ? 'pos' : 'neg'} />
+            <Stat icon={Hash} label="Rank" value={`#${mine.rank}`} hint={`of ${standings.length}`} />
+            <Stat icon={TrendingUp} label="Season points" value={fmtPts(mine.total)} tone={mine.total >= 0 ? 'pos' : 'neg'} />
+            <Stat
+              icon={Activity}
+              label="Live month"
+              value={mine.live == null ? '—' : fmtPts(mine.live)}
+              tone={mine.live == null ? '' : mine.live >= 0 ? 'pos' : 'neg'}
+            />
+            <Stat icon={Trophy} label="Best month" value={fmtPts(mine.best)} />
           </div>
         )}
       </section>
+
+      {standings.length > 0 && (summary.status === 'IN_SEASON' || summary.status === 'COMPLETE') && (
+        <div className={`chart-grid-layout ${isLive && live.length > 0 ? '' : 'is-single'}`}>
+          <section className="panel">
+            <div className="panel__head">
+              <div>
+                <h2>Season race</h2>
+                <p className="muted small">Running points total for every team{summary.myTeam ? '; yours is the bold line' : ''}.</p>
+              </div>
+            </div>
+            <PerformanceChart standings={standings} monthLabels={summary.monthLabels} myTeamId={summary.myTeam?.id} />
+          </section>
+          {isLive && live.length > 0 && (
+            <section className="panel">
+              <div className="panel__head">
+                <div>
+                  <h2>Points by holding</h2>
+                  <p className="muted small">{summary.monthLabels[summary.currentMonth]}, against the latest close.</p>
+                </div>
+              </div>
+              <HoldingsChart live={live} />
+            </section>
+          )}
+        </div>
+      )}
 
       {!summary.myTeam && summary.status === 'REGISTRATION' && !summary.myRequest && (
         <section className="panel">
@@ -211,11 +245,17 @@ function DashboardPage({ leagueId, token, onUnauthorized, onOpenProfile }) {
   );
 }
 
-function Stat({ label, value, tone }) {
+function Stat({ icon: Icon, label, value, tone, hint }) {
   return (
     <div className="stat">
-      <span className="stat__label">{label}</span>
-      <span className={`stat__value ${tone ?? ''}`}>{value}</span>
+      <span className="stat__label">
+        {Icon && <Icon size={13} aria-hidden="true" />}
+        {label}
+      </span>
+      <span className={`stat__value ${tone ?? ''}`}>
+        {value}
+        {hint && <span className="stat__hint">{hint}</span>}
+      </span>
     </div>
   );
 }

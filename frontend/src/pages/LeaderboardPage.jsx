@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import useLeague from '../hooks/useLeague.js';
 import StandingsTable from '../components/StandingsTable.jsx';
+import StandingsChart from '../components/charts/StandingsChart.jsx';
 import { getTeamCalls } from '../services/leagueService.js';
 import { formatPrice } from '../utils/format.js';
 
@@ -52,6 +53,17 @@ function LeaderboardPage({ leagueId, token, onUnauthorized, onOpenProfile }) {
 
   return (
     <div className="leaderboard">
+      {standings.length > 0 && (
+        <section className="panel">
+          <div className="panel__head">
+            <div>
+              <h2>Season totals</h2>
+              <p className="muted small">Finished months plus this month's live points, in each team's colour.</p>
+            </div>
+          </div>
+          <StandingsChart standings={standings} />
+        </section>
+      )}
       <section className="panel">
         <h2>Standings</h2>
         <p className="muted small">Points are summed across each finished month. Click a team to see its calls.</p>

@@ -42,7 +42,7 @@ describe('AuthPanel', () => {
     fireEvent.click(within(signInForm).getByRole('button', { name: 'Sign in' }));
 
     expect(await screen.findByText('p@example.com')).toBeInTheDocument();
-    expect(screen.getByText(/\(PLAYER\)/)).toBeInTheDocument();
+    expect(screen.getByText('PLAYER')).toBeInTheDocument();
     expect(screen.queryByRole('form', { name: 'Sign in' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
