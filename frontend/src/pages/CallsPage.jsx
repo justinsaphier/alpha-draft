@@ -69,6 +69,16 @@ function CallsPage({ leagueId, token, onUnauthorized }) {
   const roster = summary.myTeam.roster;
   const editable = Boolean(sheet?.editable);
   const priceOf = (ticker) => roster.find((r) => r.ticker === ticker)?.price;
+  // A locked month shows its start close and its end close (today's close while the month is live).
+  const locked = Boolean(sheet?.locked);
+  const pickOf = (ticker) => sheet?.picks?.find((p) => p.ticker === ticker);
+  const endOf = (ticker) => pickOf(ticker)?.endPrice ?? priceOf(ticker);
+  const finished = locked && Boolean(sheet?.picks?.some((p) => p.endPrice != null));
+  const returnOf = (ticker) => {
+    const start = Number(pickOf(ticker)?.startPrice);
+    const end = Number(endOf(ticker));
+    return start > 0 && end > 0 ? ((end - start) / start) * 100 : null;
+  };
 
   async function run(action, success) {
     setIsBusy(true);
@@ -129,7 +139,15 @@ function CallsPage({ leagueId, token, onUnauthorized }) {
               <tr>
                 <th>Ticker</th>
                 <th>Company</th>
-                <th className="num">Close</th>
+                {locked ? (
+                  <>
+                    <th className="num">Start</th>
+                    <th className="num">{finished ? 'End' : 'Now'}</th>
+                    <th className="num">Return</th>
+                  </>
+                ) : (
+                  <th className="num">Close</th>
+                )}
                 <th>Call</th>
                 <th className="center">2x</th>
               </tr>
@@ -141,7 +159,19 @@ function CallsPage({ leagueId, token, onUnauthorized }) {
                   <tr key={row.ticker}>
                     <td className="mono strong">{row.ticker}</td>
                     <td>{row.name}</td>
-                    <td className="num">{formatPrice(priceOf(row.ticker)) || '—'}</td>
+                    {locked ? (
+                      <>
+                        <td className="num">{formatPrice(pickOf(row.ticker)?.startPrice) || '—'}</td>
+                        <td className="num">{formatPrice(endOf(row.ticker)) || '—'}</td>
+                        <td className={`num ${(returnOf(row.ticker) ?? 0) >= 0 ? 'pos' : 'neg'}`}>
+                          {returnOf(row.ticker) == null
+                            ? '—'
+                            : `${returnOf(row.ticker) >= 0 ? '+' : ''}${returnOf(row.ticker).toFixed(2)}%`}
+                        </td>
+                      </>
+                    ) : (
+                      <td className="num">{formatPrice(priceOf(row.ticker)) || '—'}</td>
+                    )}
                     <td>
                       {editable ? (
                         <div className="segmented" role="group" aria-label={`Call for ${row.ticker}`}>

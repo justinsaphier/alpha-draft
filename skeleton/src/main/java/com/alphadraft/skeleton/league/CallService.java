@@ -35,13 +35,15 @@ public class CallService {
     private final DraftPickRepository draftPicks;
     private final StockRepository stocks;
     private final DailyPriceRepository prices;
+    private final PriceSnapshotRepository snapshots;
     private final Clock clock;
     private final Random random;
 
     public CallService(LeagueService league, CallSheetRepository sheets, CallPickRepository calls,
                        DraftPickRepository draftPicks, StockRepository stocks, DailyPriceRepository prices,
-                       Clock clock, Random random) {
+                       PriceSnapshotRepository snapshots, Clock clock, Random random) {
         this.league = league;
+        this.snapshots = snapshots;
         this.sheets = sheets;
         this.calls = calls;
         this.draftPicks = draftPicks;
@@ -284,6 +286,18 @@ public class CallService {
         Optional<CallSheet> sheet = sheets.findByTeamIdAndMonthIndex(team.getId(), month);
         Map<String, DailyPrice> latest = latestPrices();
         Map<String, Stock> byTicker = stockByTicker();
+        // Each stock's close at the start of this month (the previous month-end) and, once the month is
+        // final, at its end, so finished months show the prices they were scored on.
+        boolean finished = month < current.getCurrentMonth() || current.getStatus() == LeagueStatus.COMPLETE;
+        Map<String, BigDecimal> startClose = new HashMap<>();
+        Map<String, BigDecimal> endClose = new HashMap<>();
+        if (current.getStatus() == LeagueStatus.IN_SEASON || current.getStatus() == LeagueStatus.COMPLETE) {
+            for (PriceSnapshot snap : snapshots.findByLeagueId(current.getId())) {
+                if (snap.effective() == null) continue;
+                if (snap.getMonthIndex() == month - 1) startClose.put(snap.getTicker(), snap.effective());
+                if (finished && snap.getMonthIndex() == month) endClose.put(snap.getTicker(), snap.effective());
+            }
+        }
         List<CallRow> rows = new ArrayList<>();
         String leveredTicker = null;
         for (CallPick pick : calls.findByTeamIdAndMonthIndex(team.getId(), month)) {
@@ -291,7 +305,8 @@ public class CallService {
             DailyPrice price = stock == null ? null : latest.get(pick.getTicker());
             rows.add(new CallRow(pick.getTicker(), stock == null ? "" : stock.getName(),
                     stock == null ? "" : stock.getSector(), pick.getDirection(), pick.isLevered(),
-                    price == null ? null : price.getClosePrice()));
+                    price == null ? null : price.getClosePrice(), startClose.get(pick.getTicker()),
+                    endClose.get(pick.getTicker())));
             if (pick.isLevered()) {
                 leveredTicker = pick.getTicker();
             }
@@ -318,7 +333,8 @@ public class CallService {
         return out;
     }
 
-    public record CallRow(String ticker, String name, String sector, String direction, boolean levered, BigDecimal price) {
+    public record CallRow(String ticker, String name, String sector, String direction, boolean levered, BigDecimal price,
+                          BigDecimal startPrice, BigDecimal endPrice) {
     }
 
     public record CallSheetView(int month, String label, boolean editable, boolean submitted, String note,
