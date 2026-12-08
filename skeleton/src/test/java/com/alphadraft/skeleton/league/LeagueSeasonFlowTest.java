@@ -1,6 +1,7 @@
 package com.alphadraft.skeleton.league;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -123,6 +124,13 @@ class LeagueSeasonFlowTest {
         priceEveryStock(LocalDate.of(2026, 12, 31), "110");
         season.finalizeMonth(id);
         assertEquals(1, league.league(id).getCurrentMonth());
+
+        // The finished month shows the closes it was scored on: 100 at the start, 110 at the end.
+        CallService.CallRow scored = calls.viewOwn(id, ALICE, 0).picks().get(0);
+        assertEquals(0, new java.math.BigDecimal("100").compareTo(scored.startPrice()));
+        assertEquals(0, new java.math.BigDecimal("110").compareTo(scored.endPrice()));
+        // The live month has a start close but no end close yet.
+        assertNull(calls.viewOwn(id, ALICE, 1).picks().get(0).endPrice());
 
         SeasonService.StandingRow aliceRow = season.standings(id).stream()
                 .filter(r -> r.teamId() == alice.getId()).findFirst().orElseThrow();
