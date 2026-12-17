@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
+import { paths } from '../routes/paths.js';
 import { getTrophyTable } from '../services/accountService.js';
 
 // Players ranked by how many leagues they have won.
-function TrophiesPage({ token, onUnauthorized, onOpenProfile }) {
+function TrophiesPage({ token, onUnauthorized }) {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState(null);
 
@@ -46,9 +48,9 @@ function TrophiesPage({ token, onUnauthorized, onOpenProfile }) {
                 <tr key={row.userId}>
                   <td>{row.rank}</td>
                   <td>
-                    <button type="button" className="text-link" onClick={() => onOpenProfile(row.userId)}>
+                    <Link className="text-link" to={paths.user(row.userId)}>
                       {row.name}
-                    </button>
+                    </Link>
                   </td>
                   <td className="muted">{row.credentials || '—'}</td>
                   <td className="num strong">

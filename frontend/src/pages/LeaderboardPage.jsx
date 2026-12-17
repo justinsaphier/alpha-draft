@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import useLeague from '../hooks/useLeague.js';
 import StandingsTable from '../components/StandingsTable.jsx';
 import SeasonChart from '../components/charts/SeasonChart.jsx';
+import { paths } from '../routes/paths.js';
 import { getTeamCalls } from '../services/leagueService.js';
 import { formatPrice } from '../utils/format.js';
 
 // Standings for the league. Pick a team to see its calls for a month (once that month has locked).
-function LeaderboardPage({ leagueId, token, onUnauthorized, onOpenProfile }) {
+function LeaderboardPage({ leagueId, token, onUnauthorized }) {
   const { summary, standings, error, isLoading } = useLeague(leagueId, token, onUnauthorized);
   const [teamId, setTeamId] = useState(null);
   const [month, setMonth] = useState(0);
@@ -72,6 +74,7 @@ function LeaderboardPage({ leagueId, token, onUnauthorized, onOpenProfile }) {
           monthLabels={summary.monthLabels}
           selectedId={teamId}
           onSelect={setTeamId}
+          teamHref={(id) => paths.team(leagueId, id)}
         />
       </section>
 
@@ -80,12 +83,14 @@ function LeaderboardPage({ leagueId, token, onUnauthorized, onOpenProfile }) {
           <div className="panel__head">
             <h2>
               <span className="dot" style={{ background: selected.color }} aria-hidden="true" />
-              {selected.name}
+              <Link className="text-link" to={paths.team(leagueId, selected.teamId)}>
+                {selected.name}
+              </Link>
             </h2>
-            {selectedOwnerId != null && onOpenProfile && (
-              <button type="button" className="button" onClick={() => onOpenProfile(selectedOwnerId)}>
+            {selectedOwnerId != null && (
+              <Link className="button" to={paths.user(selectedOwnerId)}>
                 View owner's profile
-              </button>
+              </Link>
             )}
             <label className="field-inline">
               Month
@@ -114,7 +119,11 @@ function LeaderboardPage({ leagueId, token, onUnauthorized, onOpenProfile }) {
                 <tbody>
                   {sheet.picks.map((p) => (
                     <tr key={p.ticker}>
-                      <td className="mono strong">{p.ticker}</td>
+                      <td className="mono strong">
+                        <Link className="ticker-link" to={paths.stock(leagueId, p.ticker)}>
+                          {p.ticker}
+                        </Link>
+                      </td>
                       <td>{p.name}</td>
                       <td className="num">{formatPrice(p.price) || '—'}</td>
                       <td>

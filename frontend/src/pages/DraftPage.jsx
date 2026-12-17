@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import useLeague from '../hooks/useLeague.js';
+import { paths } from '../routes/paths.js';
 import { getDraft, pickStock } from '../services/leagueService.js';
 import { formatCountdown } from '../utils/time.js';
 
@@ -184,7 +186,9 @@ function DraftPage({ leagueId, token, onUnauthorized }) {
                     {columns.map((c) => (
                       <th key={c.teamId}>
                         <span className="dot" style={{ background: c.teamColor }} aria-hidden="true" />
-                        {c.teamName}
+                        <Link className="text-link" to={paths.team(leagueId, c.teamId)}>
+                          {c.teamName}
+                        </Link>
                         {summary.myTeam?.name === c.teamName && <span className="badge">you</span>}
                       </th>
                     ))}
@@ -205,7 +209,15 @@ function DraftPage({ leagueId, token, onUnauthorized }) {
                               cell?.teamName === summary.myTeam?.name ? 'cell--mine' : '',
                             ].join(' ')}
                           >
-                            {cell?.ticker ?? (cell ? '' : '—')}
+                            {cell?.ticker ? (
+                              <Link className="ticker-link" to={paths.stock(leagueId, cell.ticker)}>
+                                {cell.ticker}
+                              </Link>
+                            ) : cell ? (
+                              ''
+                            ) : (
+                              '—'
+                            )}
                             <div className="muted small">{cell ? `#${cell.overall}` : ''}</div>
                           </td>
                         );
@@ -225,7 +237,9 @@ function DraftPage({ leagueId, token, onUnauthorized }) {
             <ul className="list">
               {mine.map((p) => (
                 <li key={p.overall}>
-                  <span className="mono strong">{p.ticker}</span>
+                  <Link className="mono strong ticker-link" to={paths.stock(leagueId, p.ticker)}>
+                    {p.ticker}
+                  </Link>
                   <span className="muted small grow">{p.spotLabel}</span>
                 </li>
               ))}
@@ -239,8 +253,12 @@ function DraftPage({ leagueId, token, onUnauthorized }) {
                 <li key={p.overall}>
                   <span className="muted small">#{p.overall}</span>
                   <span className="dot" style={{ background: p.teamColor }} aria-hidden="true" />
-                  <span>{p.teamName}</span>
-                  <span className="mono strong">{p.ticker}</span>
+                  <Link className="text-link" to={paths.team(leagueId, p.teamId)}>
+                    {p.teamName}
+                  </Link>
+                  <Link className="mono strong ticker-link" to={paths.stock(leagueId, p.ticker)}>
+                    {p.ticker}
+                  </Link>
                 </li>
               ))}
             </ul>

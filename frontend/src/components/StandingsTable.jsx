@@ -1,9 +1,11 @@
+import { Link } from 'react-router';
 import { fmtPts } from '../utils/points.js';
 import DivergingBar from './charts/DivergingBar.jsx';
 
 // The league table: rank, team, one column per finished month, the live month and the season total.
-// Clicking a row selects that team (when onSelect is given).
-function StandingsTable({ standings, monthLabels, selectedId, onSelect }) {
+// Clicking a row selects that team (when onSelect is given). With teamHref (teamId -> URL), each
+// team name is also a link to the team's page.
+function StandingsTable({ standings, monthLabels, selectedId, onSelect, teamHref }) {
   if (standings.length === 0) {
     return <p className="empty">No teams yet.</p>;
   }
@@ -14,7 +16,7 @@ function StandingsTable({ standings, monthLabels, selectedId, onSelect }) {
           <tr>
             <th>#</th>
             <th>Team</th>
-            {monthLabels.map((label, i) => (
+            {monthLabels.map((label) => (
               <th key={label} className="num">
                 {label}
               </th>
@@ -37,7 +39,14 @@ function StandingsTable({ standings, monthLabels, selectedId, onSelect }) {
               </td>
               <td>
                 <span className="dot" style={{ background: row.color }} aria-hidden="true" />
-                {row.name}
+                {teamHref ? (
+                  // The link opens the team's page; it should not also select the row.
+                  <Link className="text-link" to={teamHref(row.teamId)} onClick={(event) => event.stopPropagation()}>
+                    {row.name}
+                  </Link>
+                ) : (
+                  row.name
+                )}
                 {row.bot && <span className="badge">bot</span>}
               </td>
               {/* monthly only holds finished months, so pad to one cell per month header. */}

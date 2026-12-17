@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
+import { useToast } from '../components/toast/useToast.js';
 import useLeague from '../hooks/useLeague.js';
+import { paths } from '../routes/paths.js';
 import { getCalls, saveCalls } from '../services/leagueService.js';
 import { formatPrice } from '../utils/format.js';
 
@@ -21,20 +24,16 @@ function defaultMonth(summary) {
 // before it and lock when it starts; a month you do not submit carries over last month's calls.
 function CallsPage({ leagueId, token, onUnauthorized }) {
   const { summary, refresh, isLoading } = useLeague(leagueId, token, onUnauthorized);
-  const [month, setMonth] = useState(null);
+  const toast = useToast();
+  // The month tab picked; until one is picked, the month whose calls are open now.
+  const [chosenMonth, setMonth] = useState(null);
+  const month = chosenMonth ?? (summary ? defaultMonth(summary) : null);
   const [sheet, setSheet] = useState(null);
   const [directions, setDirections] = useState({});
   const [levered, setLevered] = useState(null);
-  const [message, setMessage] = useState(null);
   const [error, setError] = useState(null);
   const [isBusy, setIsBusy] = useState(false);
   const nextChange = sheet?.label;
-
-  useEffect(() => {
-    if (summary && month === null) {
-      setMonth(defaultMonth(summary));
-    }
-  }, [summary, month]);
 
   useEffect(() => {
     if (month === null || !summary?.myTeam) {
@@ -83,11 +82,10 @@ function CallsPage({ leagueId, token, onUnauthorized }) {
   async function run(action, success) {
     setIsBusy(true);
     setError(null);
-    setMessage(null);
     try {
       const next = await action();
       setSheet(next);
-      setMessage(success);
+      toast.success(success);
       await refresh();
     } catch (err) {
       setError(err.message);
@@ -157,7 +155,11 @@ function CallsPage({ leagueId, token, onUnauthorized }) {
                 const dir = directions[row.ticker] ?? 'LONG';
                 return (
                   <tr key={row.ticker}>
-                    <td className="mono strong">{row.ticker}</td>
+                    <td className="mono strong">
+                      <Link className="ticker-link" to={paths.stock(leagueId, row.ticker)}>
+                        {row.ticker}
+                      </Link>
+                    </td>
                     <td>{row.name}</td>
                     {locked ? (
                       <>
@@ -223,7 +225,6 @@ function CallsPage({ leagueId, token, onUnauthorized }) {
             {!levered && <span className="muted small">Pick one 2x call to save.</span>}
           </div>
         )}
-        {message && <p className="notice" role="status">{message}</p>}
         {error && <p className="notice notice--error" role="alert">{error}</p>}
       </section>
     </div>

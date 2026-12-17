@@ -1,6 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SESSION_KEY } from '../auth/session.js';
 import * as accountService from '../services/accountService.js';
+import { renderWithRouter } from '../test/renderWithRouter.jsx';
 import ProfilePage from './ProfilePage.jsx';
 
 vi.mock('../services/accountService.js', () => ({
@@ -8,7 +10,10 @@ vi.mock('../services/accountService.js', () => ({
   getPlayer: vi.fn(),
   updateMyProfile: vi.fn(),
   changePassword: vi.fn(),
+  refreshSession: vi.fn(),
 }));
+
+const SESSION = { token: 't', email: 'me@example.com', role: 'PLAYER', userId: 4 };
 
 const mine = {
   id: 4,
@@ -26,12 +31,26 @@ const mine = {
   leagues: [{ leagueId: 3, leagueName: 'Spring League', leagueStatus: 'REGISTRATION', teamName: 'Moat Builders', teamStatus: 'PENDING' }],
 };
 
+function renderPage(props = {}) {
+  return renderWithRouter(<ProfilePage token="t" {...props} />, { route: '/profile', session: SESSION });
+}
+
+const storedSession = () => JSON.parse(window.localStorage.getItem(SESSION_KEY));
+
+async function changePasswordTo(password) {
+  fireEvent.change(await screen.findByLabelText('Current password'), { target: { value: 'old password' } });
+  fireEvent.change(screen.getByLabelText('New password (at least 8 characters)'), { target: { value: password } });
+  fireEvent.change(screen.getByLabelText('Confirm new password'), { target: { value: password } });
+  fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+}
+
 describe('ProfilePage', () => {
   beforeEach(() => vi.clearAllMocks());
+  afterEach(() => window.localStorage.clear());
 
   it('shows your profile, credentials and trophies', async () => {
     accountService.getMyProfile.mockResolvedValue(mine);
-    render(<ProfilePage token="t" />);
+    renderPage();
 
     expect(await screen.findByRole('heading', { name: 'Warren' })).toBeInTheDocument();
     expect(screen.getAllByText('CFA charterholder').length).toBeGreaterThan(0);
@@ -40,15 +59,23 @@ describe('ProfilePage', () => {
     expect(screen.getByText(/request pending/)).toBeInTheDocument();
   });
 
-  it('saves edits to your profile', async () => {
+  it('links trophies to their league standings and leagues to their home page', async () => {
+    accountService.getMyProfile.mockResolvedValue(mine);
+    renderPage();
+
+    expect(await screen.findByRole('link', { name: 'Fall League' })).toHaveAttribute('href', '/leagues/1/standings');
+    expect(screen.getByRole('link', { name: 'Spring League' })).toHaveAttribute('href', '/leagues/3');
+  });
+
+  it('saves edits to your profile and says so in a toast', async () => {
     accountService.getMyProfile.mockResolvedValue(mine);
     accountService.updateMyProfile.mockResolvedValue({ ...mine, credentials: 'CFA, CAIA', publicName: 'Warren' });
-    render(<ProfilePage token="t" />);
+    renderPage();
 
     fireEvent.change(await screen.findByLabelText('Credentials'), { target: { value: 'CFA, CAIA' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
 
-    expect(await screen.findByText('Profile saved.')).toBeInTheDocument();
+    expect(await screen.findByRole('status')).toHaveTextContent('Profile saved.');
     expect(accountService.updateMyProfile).toHaveBeenCalledWith(
       { displayName: 'Warren', bio: 'Value investor.', credentials: 'CFA, CAIA' },
       't',
@@ -57,7 +84,7 @@ describe('ProfilePage', () => {
 
   it('refuses a password change when the new passwords differ', async () => {
     accountService.getMyProfile.mockResolvedValue(mine);
-    render(<ProfilePage token="t" />);
+    renderPage();
 
     fireEvent.change(await screen.findByLabelText('Current password'), { target: { value: 'old password' } });
     fireEvent.change(screen.getByLabelText('New password (at least 8 characters)'), { target: { value: 'new password' } });
@@ -68,9 +95,35 @@ describe('ProfilePage', () => {
     expect(accountService.changePassword).not.toHaveBeenCalled();
   });
 
+  it('keeps you signed in with the fresh token a password change sends back', async () => {
+    accountService.getMyProfile.mockResolvedValue(mine);
+    accountService.changePassword.mockResolvedValue({ token: 'new-token', email: 'me@example.com', role: 'PLAYER', userId: 4 });
+    renderPage();
+
+    await changePasswordTo('new password');
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Password changed.');
+    expect(accountService.changePassword).toHaveBeenCalledWith('old password', 'new password', 't');
+    await waitFor(() => expect(storedSession().token).toBe('new-token'));
+    expect(storedSession()).toEqual({ token: 'new-token', email: 'me@example.com', role: 'PLAYER', userId: 4 });
+    // The page stays as it was: no reload of the profile for the new token.
+    expect(accountService.getMyProfile).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the current session when an older backend answers 204 with no body', async () => {
+    accountService.getMyProfile.mockResolvedValue(mine);
+    accountService.changePassword.mockResolvedValue(null);
+    renderPage();
+
+    await changePasswordTo('new password');
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Password changed.');
+    expect(storedSession()).toEqual(SESSION);
+  });
+
   it("shows another player's profile without edit forms", async () => {
     accountService.getPlayer.mockResolvedValue({ ...mine, id: 9, email: null, publicName: 'Rival', leagues: [] });
-    render(<ProfilePage userId={9} token="t" onBack={() => {}} />);
+    renderPage({ userId: 9, onBack: () => {} });
 
     expect(await screen.findByRole('heading', { name: 'Rival' })).toBeInTheDocument();
     expect(accountService.getPlayer).toHaveBeenCalledWith(9, 't');

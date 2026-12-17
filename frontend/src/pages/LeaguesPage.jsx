@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
+import { paths } from '../routes/paths.js';
 import { joinLeague } from '../services/leagueService.js';
 
 const STATUS_LABELS = {
@@ -16,7 +18,8 @@ const MY_STATUS = {
 };
 
 // Every league: where it is in its season, whether you are in it, and a way to ask to join.
-function LeaguesPage({ leagues, currentId, token, onOpen, onChanged }) {
+// currentId is the league last opened, which is highlighted.
+function LeaguesPage({ leagues, currentId, token, onChanged }) {
   if (leagues.length === 0) {
     return (
       <section className="panel">
@@ -38,7 +41,6 @@ function LeaguesPage({ leagues, currentId, token, onOpen, onChanged }) {
             league={league}
             isCurrent={league.id === currentId}
             token={token}
-            onOpen={onOpen}
             onChanged={onChanged}
           />
         ))}
@@ -47,7 +49,7 @@ function LeaguesPage({ leagues, currentId, token, onOpen, onChanged }) {
   );
 }
 
-function LeagueCard({ league, isCurrent, token, onOpen, onChanged }) {
+function LeagueCard({ league, isCurrent, token, onChanged }) {
   const [teamName, setTeamName] = useState('');
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -105,9 +107,9 @@ function LeagueCard({ league, isCurrent, token, onOpen, onChanged }) {
       )}
       {error && <p className="notice notice--error" role="alert">{error}</p>}
       <div className="actions">
-        <button type="button" className="button" disabled={isCurrent} onClick={() => onOpen(league.id)}>
-          {isCurrent ? 'Viewing this league' : 'Open league'}
-        </button>
+        <Link className="button" to={paths.leagueHome(league.id)}>
+          Open league<span className="sr-only">: {league.name}</span>
+        </Link>
       </div>
     </li>
   );

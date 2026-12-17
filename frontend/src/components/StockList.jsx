@@ -12,7 +12,8 @@ import {
 } from '../strategies/stockListStrategies.js';
 
 // prices: { [stockId]: { closePrice, tradeDate } }, optional.
-function StockList({ stocks, prices = {}, owners = {}, onUpdate, onDelete }) {
+// tickerTo and ownerTo (ticker -> URL), optional, turn the ticker and the owning team into links.
+function StockList({ stocks, prices = {}, owners = {}, tickerTo, ownerTo, onUpdate, onDelete }) {
   const [editingId, setEditingId] = useState(null);
   const [sortKey, setSortKey] = useState(DEFAULT_SORT);
   const [filterKey, setFilterKey] = useState(DEFAULT_FILTER);
@@ -69,6 +70,8 @@ function StockList({ stocks, prices = {}, owners = {}, onUpdate, onDelete }) {
                 stock={stock}
                 price={prices[stock.id]}
                 owner={owners[stock.ticker]}
+                tickerTo={tickerTo?.(stock.ticker)}
+                ownerTo={ownerTo?.(stock.ticker)}
                 onEdit={onUpdate && (() => setEditingId(stock.id))}
                 onDelete={onDelete && (() => onDelete(stock.id))}
               />

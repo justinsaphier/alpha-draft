@@ -1,4 +1,8 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
+import { useAuth } from '../auth/useAuth.js';
+import { useToast } from '../components/toast/useToast.js';
+import { paths } from '../routes/paths.js';
 import { changePassword, getMyProfile, getPlayer, updateMyProfile } from '../services/accountService.js';
 import { formatDateTime } from '../utils/format.js';
 
@@ -72,7 +76,10 @@ function ProfilePage({ userId = null, token, onUnauthorized, onBack }) {
                 <li key={t.leagueId}>
                   <span aria-hidden="true">🏆</span>
                   <span className="grow">
-                    <strong>{t.leagueName}</strong> with {t.teamName}
+                    <Link className="text-link strong" to={paths.standings(t.leagueId)}>
+                      {t.leagueName}
+                    </Link>{' '}
+                    with {t.teamName}
                   </span>
                   <span className="muted small">
                     {t.points >= 0 ? '+' : ''}
@@ -90,7 +97,10 @@ function ProfilePage({ userId = null, token, onUnauthorized, onBack }) {
               {profile.leagues.map((m) => (
                 <li key={m.leagueId}>
                   <span className="grow">
-                    <strong>{m.leagueName}</strong> · {m.teamName}
+                    <Link className="text-link strong" to={paths.leagueHome(m.leagueId)}>
+                      {m.leagueName}
+                    </Link>{' '}
+                    · {m.teamName}
                   </span>
                   <span className="muted small">
                     {STATUS_LABELS[m.leagueStatus] ?? m.leagueStatus}
@@ -119,18 +129,17 @@ function EditProfileForm({ profile, token, onSaved }) {
     bio: profile.bio ?? '',
     credentials: profile.credentials ?? '',
   });
-  const [message, setMessage] = useState(null);
+  const toast = useToast();
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
   async function submit(event) {
     event.preventDefault();
     setBusy(true);
-    setMessage(null);
     setError(null);
     try {
       onSaved(await updateMyProfile(form, token));
-      setMessage('Profile saved.');
+      toast.success('Profile saved.');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -166,7 +175,6 @@ function EditProfileForm({ profile, token, onSaved }) {
           />
           <span className="muted small">{form.bio.length}/1000</span>
         </label>
-        {message && <p className="notice" role="status">{message}</p>}
         {error && <p className="notice notice--error" role="alert">{error}</p>}
         <button type="submit" className="button button--primary" disabled={busy}>Save profile</button>
       </form>
@@ -178,13 +186,13 @@ function ChangePasswordForm({ token }) {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [message, setMessage] = useState(null);
+  const toast = useToast();
+  const { updateSession } = useAuth();
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
   async function submit(event) {
     event.preventDefault();
-    setMessage(null);
     if (next !== confirm) {
       setError('The new passwords do not match.');
       return;
@@ -192,11 +200,13 @@ function ChangePasswordForm({ token }) {
     setBusy(true);
     setError(null);
     try {
-      await changePassword(current, next, token);
+      // The change signs out every other session; this one gets a fresh token to stay signed in
+      // (an older backend sends none, and the current token keeps working).
+      updateSession(await changePassword(current, next, token));
       setCurrent('');
       setNext('');
       setConfirm('');
-      setMessage('Password changed.');
+      toast.success('Password changed.');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -220,7 +230,6 @@ function ChangePasswordForm({ token }) {
           <span>Confirm new password</span>
           <input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
         </label>
-        {message && <p className="notice" role="status">{message}</p>}
         {error && <p className="notice notice--error" role="alert">{error}</p>}
         <button type="submit" className="button" disabled={busy || !current || !next}>Change password</button>
       </form>

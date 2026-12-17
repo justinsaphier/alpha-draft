@@ -1,12 +1,26 @@
-import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import useLeague from '../hooks/useLeague.js';
+import { parseId, paths } from '../routes/paths.js';
 import { fmtPts } from '../utils/points.js';
 
-// Head-to-head: two teams side by side, month by month and in total.
+// Head-to-head: two teams side by side, month by month and in total. The two teams are kept in the
+// address (?a=3&b=7), so a matchup can be shared or reloaded.
 function ComparePage({ leagueId, token, onUnauthorized }) {
   const { summary, standings, error, isLoading } = useLeague(leagueId, token, onUnauthorized);
-  const [leftId, setLeftId] = useState(null);
-  const [rightId, setRightId] = useState(null);
+  const [params, setParams] = useSearchParams();
+  const leftId = parseId(params.get('a'));
+  const rightId = parseId(params.get('b'));
+  const pick = (key) => (teamId) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.set(key, String(teamId));
+        return next;
+      },
+      { replace: true },
+    );
+  const setLeftId = pick('a');
+  const setRightId = pick('b');
 
   if (isLoading && !summary) {
     return <p className="loading">Loading teams…</p>;
@@ -18,8 +32,9 @@ function ComparePage({ leagueId, token, onUnauthorized }) {
     return null;
   }
 
-  const left = standings.find((r) => r.teamId === (leftId ?? standings[0]?.teamId));
-  const right = standings.find((r) => r.teamId === (rightId ?? standings[1]?.teamId));
+  // A team missing from the address (or no longer in the league) falls back to the top two.
+  const left = standings.find((r) => r.teamId === leftId) ?? standings[0];
+  const right = standings.find((r) => r.teamId === rightId) ?? standings[1];
 
   return (
     <div className="compare">
@@ -35,8 +50,16 @@ function ComparePage({ leagueId, token, onUnauthorized }) {
               <thead>
                 <tr>
                   <th>Month</th>
-                  <th className="num">{left.name}</th>
-                  <th className="num">{right.name}</th>
+                  <th className="num">
+                    <Link className="text-link" to={paths.team(leagueId, left.teamId)}>
+                      {left.name}
+                    </Link>
+                  </th>
+                  <th className="num">
+                    <Link className="text-link" to={paths.team(leagueId, right.teamId)}>
+                      {right.name}
+                    </Link>
+                  </th>
                 </tr>
               </thead>
               <tbody>

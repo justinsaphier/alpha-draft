@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import PriceRefreshPanel from '../components/PriceRefreshPanel.jsx';
+import { useToast } from '../components/toast/useToast.js';
 import usePrices from '../hooks/usePrices.js';
 import {
   acceptTeam,
@@ -200,7 +201,7 @@ function SeasonLengthPanel({ view, busy, onSave, onSaveFirstMonth }) {
 function LeagueConsole({ leagueId, token, onUnauthorized, onDeleted }) {
   const [view, setView] = useState(null);
   const [error, setError] = useState(null);
-  const [message, setMessage] = useState(null);
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [settings, setSettings] = useState(null);
   const [override, setOverride] = useState({ ticker: '', month: -1, close: '' });
@@ -234,10 +235,9 @@ function LeagueConsole({ leagueId, token, onUnauthorized, onDeleted }) {
   async function act(action, success) {
     setBusy(true);
     setError(null);
-    setMessage(null);
     try {
       await action();
-      setMessage(success);
+      toast.success(success);
       await load();
     } catch (err) {
       setError(err.message);
@@ -281,7 +281,6 @@ function LeagueConsole({ leagueId, token, onUnauthorized, onDeleted }) {
         </p>
       </header>
 
-      {message && <p className="notice" role="status">{message}</p>}
       {error && <p className="notice notice--error" role="alert">{error}</p>}
 
       <div className="admin-grid">

@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import DivergingBar from '../components/charts/DivergingBar.jsx';
 import SeasonChart from '../components/charts/SeasonChart.jsx';
 import useLeague from '../hooks/useLeague.js';
+import { paths } from '../routes/paths.js';
 import { getLiveBreakdown, joinLeague } from '../services/leagueService.js';
 import { formatPrice } from '../utils/format.js';
 import { fmtPts, statusSentence } from '../utils/points.js';
 
 // Your team at a glance: where you stand, your roster with live closes, and the league's teams.
-function DashboardPage({ leagueId, token, onUnauthorized, onOpenProfile }) {
+function DashboardPage({ leagueId, token, onUnauthorized }) {
   const { summary, standings, error, isLoading, refresh } = useLeague(leagueId, token, onUnauthorized);
   const [teamName, setTeamName] = useState('');
   const [joinError, setJoinError] = useState(null);
@@ -155,7 +157,9 @@ function DashboardPage({ leagueId, token, onUnauthorized, onOpenProfile }) {
                 {live.map((row) => (
                   <tr key={row.ticker}>
                     <td className="mono strong">
-                      {row.ticker}
+                      <Link className="ticker-link" to={paths.stock(leagueId, row.ticker)}>
+                        {row.ticker}
+                      </Link>
                       {row.levered && <span className="badge">2x</span>}
                     </td>
                     <td>
@@ -195,7 +199,11 @@ function DashboardPage({ leagueId, token, onUnauthorized, onOpenProfile }) {
                 {summary.myTeam.roster.map((row) => (
                   <tr key={row.ticker}>
                     <td>{row.label}</td>
-                    <td className="mono strong">{row.ticker}</td>
+                    <td className="mono strong">
+                      <Link className="ticker-link" to={paths.stock(leagueId, row.ticker)}>
+                        {row.ticker}
+                      </Link>
+                    </td>
                     <td>{row.name}</td>
                     <td className="num">{formatPrice(row.price) || '—'}</td>
                   </tr>
@@ -215,13 +223,9 @@ function DashboardPage({ leagueId, token, onUnauthorized, onOpenProfile }) {
           {summary.teams.map((team) => (
             <li key={team.id}>
               <span className="dot" style={{ background: team.color }} aria-hidden="true" />
-              {team.ownerId != null && onOpenProfile ? (
-                <button type="button" className="text-link" onClick={() => onOpenProfile(team.ownerId)}>
-                  {team.name}
-                </button>
-              ) : (
-                team.name
-              )}
+              <Link className="text-link" to={paths.team(leagueId, team.id)}>
+                {team.name}
+              </Link>
               {team.bot && <span className="badge">bot</span>}
             </li>
           ))}

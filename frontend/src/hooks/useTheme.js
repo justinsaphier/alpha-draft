@@ -14,6 +14,10 @@ export function savedTheme() {
 // Puts the theme on <html data-theme>, where index.css reads it.
 export function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
+  // The phone browser's address bar takes the header colour of the theme.
+  const meta = document.querySelector('meta[name="theme-color"]');
+  const header = getComputedStyle(document.documentElement).getPropertyValue('--header-bg').trim();
+  if (meta && header) meta.setAttribute('content', header);
 }
 
 // The current theme and a toggle that saves the choice for the next visit.

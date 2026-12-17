@@ -4,26 +4,23 @@ import StockForm from '../components/StockForm.jsx';
 import StockList from '../components/StockList.jsx';
 import useStocks from '../hooks/useStocks.js';
 import usePrices from '../hooks/usePrices.js';
+import { paths } from '../routes/paths.js';
 import { getOwners } from '../services/leagueService.js';
 import { useEffect, useState } from 'react';
 
 // The backend only shows the stock pool to signed-in users. Keying the pool by token gives
 // each signed-in user a fresh list, so signing out and in as someone else never shows the
-// previous user's data.
+// previous user's data. Inside a league (leagueId set) each stock says which team drafted it.
 function StocksPage({ leagueId = null }) {
-  const { isSignedIn, isAdmin, token, signOut } = useAuth();
+  const { isSignedIn, isAdmin, token, expireSession } = useAuth();
 
-  return (
-    <main className="page">
-      {isSignedIn ? (
-        <StockPool key={token} token={token} isAdmin={isAdmin} onUnauthorized={signOut} leagueId={leagueId} />
-      ) : (
-        <section className="welcome">
-          <h1>Stock pool</h1>
-          <p>Sign in to see the stock pool.</p>
-        </section>
-      )}
-    </main>
+  return isSignedIn ? (
+    <StockPool key={token} token={token} isAdmin={isAdmin} onUnauthorized={expireSession} leagueId={leagueId} />
+  ) : (
+    <section className="welcome">
+      <h1>Stock pool</h1>
+      <p>Sign in to see the stock pool.</p>
+    </section>
   );
 }
 
@@ -37,15 +34,22 @@ function StockPool({ token, isAdmin, onUnauthorized, leagueId }) {
   );
   const { pricesByStockId, status, refreshError, startRefresh } = usePrices(token, isAdmin, onUnauthorized);
   const [owners, setOwners] = useState({});
+  const [ownerTeams, setOwnerTeams] = useState({});
   // Which team drafted each stock in the chosen league.
   useEffect(() => {
     if (leagueId == null) return;
     getOwners(leagueId, token)
       .then((rows) => {
-        if (Array.isArray(rows)) setOwners(Object.fromEntries(rows.map((r) => [r.ticker, r.teamName])));
+        if (!Array.isArray(rows)) return;
+        setOwners(Object.fromEntries(rows.map((r) => [r.ticker, r.teamName])));
+        setOwnerTeams(Object.fromEntries(rows.map((r) => [r.ticker, r.teamId])));
       })
       .catch(() => {});
   }, [leagueId, token]);
+  // In a league, tickers open the stock's page and owners their team's page.
+  const inLeague = leagueId != null;
+  const tickerTo = inLeague ? (ticker) => paths.stock(leagueId, ticker) : undefined;
+  const ownerTo = inLeague ? (ticker) => (ownerTeams[ticker] != null ? paths.team(leagueId, ownerTeams[ticker]) : null) : undefined;
 
   return (
     <>
@@ -84,6 +88,8 @@ function StockPool({ token, isAdmin, onUnauthorized, leagueId }) {
           stocks={stocks}
           prices={pricesByStockId}
           owners={owners}
+          tickerTo={tickerTo}
+          ownerTo={ownerTo}
           onUpdate={isAdmin ? editStock : undefined}
           onDelete={isAdmin ? removeStock : undefined}
         />

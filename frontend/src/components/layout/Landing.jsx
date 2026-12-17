@@ -1,4 +1,5 @@
 import AuthPanel from '../auth/AuthPanel.jsx';
+import SessionNotice from '../auth/SessionNotice.jsx';
 
 const FEATURES = [
   { title: 'Sector snake draft', text: 'Six rounds, one sector group per round, no duplicate tickers across the league.' },
@@ -6,10 +7,11 @@ const FEATURES = [
   { title: 'Scored on real closes', text: 'Points come from S&P 500 closing prices, stored after every trading session.' },
 ];
 
-// The signed-out home page: what Alpha Draft is, beside the sign-in card.
+// The signed-out home page: what Alpha Draft is, beside the sign-in card. It sits inside the app
+// shell's <main>, so it is a plain div.
 function Landing() {
   return (
-    <main className="landing">
+    <div className="landing">
       <section className="landing__pitch">
         <p className="landing__kicker">S&amp;P 500 &middot; Season-long league</p>
         <h1 className="landing__title">The fantasy league for people who pick stocks.</h1>
@@ -35,11 +37,12 @@ function Landing() {
         <div className="auth-card">
           <h2 className="auth-card__title">Account access</h2>
           <p className="muted small auth-card__lead">Sign in to your league, or open an account to join one.</p>
+          <SessionNotice />
           <AuthPanel />
           <p className="auth-card__foot muted small">Passwords are hashed with BCrypt. Sessions use signed tokens.</p>
         </div>
       </section>
-    </main>
+    </div>
   );
 }
 
