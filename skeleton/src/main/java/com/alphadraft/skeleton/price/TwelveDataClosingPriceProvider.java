@@ -6,13 +6,16 @@ import java.util.Map;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 // Closing prices from Twelve Data's /quote endpoint. After the close, "close" is the day's closing
 // price and "datetime" is the trading date. Twelve Data answers a bad key or an unknown symbol with
-// { "status": "error", ... }, which counts as no price.
+// { "status": "error", ... }, which counts as no price. Off in the dev profile, which uses simulated
+// prices (FakeClosingPriceProvider) so dev mode can never call the API.
 @Component
+@Profile("!dev")
 public class TwelveDataClosingPriceProvider implements ClosingPriceProvider {
 
     static final String SOURCE = "twelvedata";

@@ -3,6 +3,7 @@ package com.alphadraft.skeleton.config;
 import com.alphadraft.skeleton.auth.AccountLookup;
 import com.alphadraft.skeleton.auth.JwtAuthenticationFilter;
 import com.alphadraft.skeleton.auth.TokenService;
+import java.util.Arrays;
 import java.util.List;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -77,12 +78,20 @@ public class SecurityConfig {
     }
 
     // Replaces the old CorsConfig. CORS has to be handled by Spring Security now, otherwise the
-    // browser's preflight request is rejected before it reaches Spring MVC.
+    // browser's preflight request is rejected before it reaches Spring MVC. app.cors.allowed-origin-patterns
+    // (comma-separated, e.g. http://localhost:[*]) adds origins by pattern; the dev profile uses it so the
+    // frontend may run on any local port. Production leaves it empty.
     @Bean
     public CorsConfigurationSource corsConfigurationSource(
-            @Value("${app.cors.allowed-origin:" + FRONTEND_ORIGIN + "}") String origin) {
+            @Value("${app.cors.allowed-origin:" + FRONTEND_ORIGIN + "}") String origin,
+            @Value("${app.cors.allowed-origin-patterns:}") String originPatterns) {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(List.of(origin));
+        List<String> patterns = Arrays.stream(originPatterns.split(","))
+                .map(String::trim).filter(pattern -> !pattern.isEmpty()).toList();
+        if (!patterns.isEmpty()) {
+            config.setAllowedOriginPatterns(patterns);
+        }
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

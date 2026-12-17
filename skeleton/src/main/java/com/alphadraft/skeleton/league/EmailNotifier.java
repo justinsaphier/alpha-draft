@@ -4,14 +4,17 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Profile;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Component;
 
 // Sends league emails through the mail server in the MAIL_* settings. When no mail server is
 // configured the message is written to the log instead, so the league still runs in development.
-// A failed send is logged and never breaks the league action that caused it.
+// A failed send is logged and never breaks the league action that caused it. Off in the dev profile,
+// where DevLogNotifier writes every email to the log instead, so dev mode never sends real email.
 @Component
+@Profile("!dev")
 public class EmailNotifier implements Notifier {
 
     private static final Logger log = LoggerFactory.getLogger(EmailNotifier.class);

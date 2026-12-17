@@ -32,3 +32,6 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Local dev database (dev profile, see the README) ###
+.dev-data/
