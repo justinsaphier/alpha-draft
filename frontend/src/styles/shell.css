@@ -929,9 +929,18 @@ body.has-sheet {
     display: none;
   }
 
+  /* Fingers need 44px: the brand mark alone is narrower, and menu rows are 40px on desktop. */
   .icon-button {
     width: 44px;
     height: 44px;
+  }
+
+  .app-header__brand {
+    min-width: 44px;
+  }
+
+  .popover__action {
+    min-height: 44px;
   }
 
   .app--signed-in .app-main {
