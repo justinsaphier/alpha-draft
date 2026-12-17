@@ -1,4 +1,4 @@
-import { useAuth } from '../auth/AuthContext.jsx';
+import { useAuth } from '../auth/useAuth.js';
 import PriceRefreshPanel from '../components/PriceRefreshPanel.jsx';
 import StockForm from '../components/StockForm.jsx';
 import StockList from '../components/StockList.jsx';

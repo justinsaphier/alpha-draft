@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import { useAuth } from '../../auth/AuthContext.jsx';
+import { useAuth } from '../../auth/useAuth.js';
 import ForgotPasswordForm from './ForgotPasswordForm.jsx';
 import SignInForm from './SignInForm.jsx';
 import SignUpForm from './SignUpForm.jsx';
 
 // Shows the sign-in, sign-up or forgotten-password form when signed out, and the account status
-// (with a link to the profile) when signed in.
-function AuthPanel({ onOpenProfile }) {
+// when signed in. initialMode picks the first form: 'signIn' (default) or 'signUp' (an invite link,
+// where most visitors are new).
+function AuthPanel({ initialMode = 'signIn' }) {
   const { isSignedIn, user, signOut } = useAuth();
-  const [mode, setMode] = useState('signIn');
+  const [mode, setMode] = useState(initialMode);
 
   if (isSignedIn) {
     return (
@@ -18,13 +19,7 @@ function AuthPanel({ onOpenProfile }) {
         </span>
         <p className="account__who">
           <span className="sr-only">Signed in as </span>
-          {onOpenProfile ? (
-            <button type="button" className="text-link" onClick={onOpenProfile}>
-              <strong>{user.email}</strong>
-            </button>
-          ) : (
-            <strong>{user.email}</strong>
-          )}
+          <strong>{user.email}</strong>
           <span className={`role-chip role-chip--${user.role.toLowerCase()}`}>{user.role}</span>
         </p>
         <button type="button" className="button button--quiet button--small" onClick={signOut}>

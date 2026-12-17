@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useAuth } from '../../auth/AuthContext.jsx';
+import { useAuth } from '../../auth/useAuth.js';
 
 // Shows the backend's message, or the first field error the backend sent.
 function errorMessage(err) {
