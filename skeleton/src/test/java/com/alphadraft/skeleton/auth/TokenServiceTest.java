@@ -1,11 +1,18 @@
 package com.alphadraft.skeleton.auth;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.alphadraft.skeleton.model.Role;
 import com.alphadraft.skeleton.model.User;
 import io.jsonwebtoken.JwtException;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import org.junit.jupiter.api.Test;
 
 class TokenServiceTest {
@@ -40,5 +47,33 @@ class TokenServiceTest {
     @Test
     void shortSecretFailsFast() {
         assertThrows(IllegalArgumentException.class, () -> new TokenService("too-short", 60));
+    }
+
+    @Test
+    void aThirtyDayTokenExpiresThirtyDaysAfterItWasIssued() {
+        var claims = new TokenService(SECRET, 43_200).parse(new TokenService(SECRET, 43_200).issue(USER));
+
+        assertEquals(Duration.ofDays(30),
+                Duration.between(claims.getIssuedAt().toInstant(), claims.getExpiration().toInstant()));
+    }
+
+    // The session that changes a password gets its new token in the same second. That token must count
+    // as newer than the change, while a token issued moments before the change must not.
+    @Test
+    void aTokenIssuedInTheSameSecondAsAPasswordChangeStillWorksAndTheOneBeforeItDoesNot() {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS).plusMillis(400);
+        User user = new User("player@example.com", "hash", Role.PLAYER);
+        String before = new TokenService(SECRET, 60, Clock.fixed(now.minusMillis(300), ZoneOffset.UTC)).issue(user);
+
+        user.changePasswordHash("new hash", now);
+        TokenService sameSecond = new TokenService(SECRET, 60, Clock.fixed(now.plusMillis(100), ZoneOffset.UTC));
+        String after = sameSecond.issue(user);
+
+        Instant beforeIssued = sameSecond.parse(before).getIssuedAt().toInstant();
+        Instant afterIssued = sameSecond.parse(after).getIssuedAt().toInstant();
+        assertFalse(user.acceptsTokenIssuedAt(beforeIssued));
+        assertTrue(user.acceptsTokenIssuedAt(afterIssued));
+        // The new token may be dated up to a second ahead; the parser accepts it.
+        assertEquals(user.getCredentialsChangedAt(), afterIssued);
     }
 }

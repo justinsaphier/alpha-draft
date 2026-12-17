@@ -111,4 +111,51 @@ class AuthServiceTest {
 
         assertEquals(42L, service.signIn(new AuthRequest("player@example.com", "correct horse")).userId());
     }
+
+    @Test
+    void refreshIssuesAFreshTokenWithTheRoleAsItIsNow() {
+        User stored = new User("player@example.com", "hash", Role.PLAYER);
+        org.springframework.test.util.ReflectionTestUtils.setField(stored, "id", 7L);
+        when(users.findByEmail("player@example.com")).thenReturn(Optional.of(stored));
+        String oldToken = tokens.issue(stored);
+        stored.promoteToAdmin();
+
+        AuthResponse refreshed = service.refresh(oldToken);
+
+        assertEquals("player@example.com", refreshed.email());
+        assertEquals(Role.ADMIN, refreshed.role());
+        assertEquals(7L, refreshed.userId());
+        assertEquals("ADMIN", tokens.parse(refreshed.token()).get("role", String.class));
+    }
+
+    @Test
+    void refreshRefusesATokenIssuedBeforeThePasswordChanged() {
+        User stored = new User("player@example.com", "hash", Role.PLAYER);
+        when(users.findByEmail("player@example.com")).thenReturn(Optional.of(stored));
+        String oldToken = tokens.issue(stored);
+
+        stored.changePasswordHash("new hash", java.time.Instant.now());
+
+        assertThrows(SessionExpiredException.class, () -> service.refresh(oldToken));
+        // A token issued after the change refreshes normally.
+        assertEquals("player@example.com", service.refresh(tokens.issue(stored)).email());
+    }
+
+    @Test
+    void refreshRefusesAnAccountThatNoLongerExists() {
+        String token = tokens.issue(new User("gone@example.com", "hash", Role.PLAYER));
+        when(users.findByEmail("gone@example.com")).thenReturn(Optional.empty());
+
+        assertThrows(SessionExpiredException.class, () -> service.refresh(token));
+    }
+
+    @Test
+    void refreshRefusesMissingTamperedAndExpiredTokens() {
+        String expired = new TokenService(SECRET, -1).issue(new User("player@example.com", "hash", Role.PLAYER));
+
+        assertThrows(SessionExpiredException.class, () -> service.refresh(null));
+        assertThrows(SessionExpiredException.class, () -> service.refresh("not-a-token"));
+        assertThrows(SessionExpiredException.class, () -> service.refresh(expired));
+        verify(users, never()).findByEmail(any());
+    }
 }
