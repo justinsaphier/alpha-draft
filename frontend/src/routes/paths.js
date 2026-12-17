@@ -1,0 +1,60 @@
+// Every URL in the app, built in one place. Link with these instead of writing paths by hand, so a
+// route can move without hunting down every link to it. The route table is in AppRoutes.jsx.
+const segment = (value) => encodeURIComponent(String(value));
+const league = (leagueId) => `/leagues/${segment(leagueId)}`;
+
+export const paths = {
+  home: () => '/',
+
+  // Leagues
+  leagues: () => '/leagues',
+  newLeague: () => '/leagues/new',
+  join: (inviteCode) => `/join/${segment(inviteCode)}`,
+
+  // One league
+  leagueHome: (leagueId) => league(leagueId),
+  calls: (leagueId) => `${league(leagueId)}/calls`,
+  standings: (leagueId) => `${league(leagueId)}/standings`,
+  draft: (leagueId) => `${league(leagueId)}/draft`,
+  stocks: (leagueId) => `${league(leagueId)}/stocks`,
+  stock: (leagueId, ticker) => `${league(leagueId)}/stocks/${segment(ticker)}`,
+  team: (leagueId, teamId) => `${league(leagueId)}/teams/${segment(teamId)}`,
+  compare: (leagueId) => `${league(leagueId)}/compare`,
+  leagueSettings: (leagueId) => `${league(leagueId)}/settings`,
+
+  // Players
+  profile: () => '/profile',
+  user: (userId) => `/users/${segment(userId)}`,
+  trophies: () => '/trophies',
+
+  // Everything else
+  allStocks: () => '/stocks',
+  // With a league id, the console opens on that league.
+  admin: (leagueId) => (leagueId == null ? '/admin' : `/admin?league=${segment(leagueId)}`),
+  resetPassword: (token) => (token ? `/reset-password?token=${segment(token)}` : '/reset-password'),
+};
+
+// A route id ("3") as a number, or null when it is not a positive whole number ("new", "abc", "-1").
+export function parseId(value) {
+  const text = String(value ?? '');
+  return /^[1-9]\d{0,14}$/.test(text) ? Number(text) : null;
+}
+
+// The league a path is about (/leagues/3/draft -> 3), or null outside a league.
+export function leagueIdFromPath(pathname) {
+  const match = /^\/leagues\/([^/]+)/.exec(pathname ?? '');
+  return match ? parseId(match[1]) : null;
+}
+
+// Sections that exist in every league, so switching league can keep you on the same one.
+const SAME_SECTION = ['calls', 'standings', 'draft', 'stocks', 'compare', 'settings'];
+// Pages about one team or stock have no twin in another league, so go to the nearest list instead.
+const NEAREST_SECTION = { teams: 'standings' };
+
+// Where the league switcher goes from the current page: /leagues/3/standings -> /leagues/7/standings,
+// /leagues/3/teams/12 -> /leagues/7/standings, and anything else -> the other league's home.
+export function switchLeaguePath(pathname, leagueId) {
+  const match = /^\/leagues\/[^/]+\/([^/]+)/.exec(pathname ?? '');
+  const section = match ? (NEAREST_SECTION[match[1]] ?? match[1]) : null;
+  return SAME_SECTION.includes(section) ? `${league(leagueId)}/${section}` : paths.leagueHome(leagueId);
+}
