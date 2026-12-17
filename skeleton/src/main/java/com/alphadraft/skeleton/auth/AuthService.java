@@ -47,7 +47,7 @@ public class AuthService {
     }
 
     private AuthResponse respond(User user) {
-        return new AuthResponse(tokens.issue(user), user.getEmail(), user.getRole());
+        return new AuthResponse(tokens.issue(user), user.getEmail(), user.getRole(), user.getId());
     }
 
     private Map<String, String> validateSignUp(AuthRequest request) {

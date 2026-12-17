@@ -102,4 +102,13 @@ class AuthServiceTest {
         assertThrows(InvalidCredentialsException.class,
                 () -> service.signIn(new AuthRequest("nobody@example.com", "anything")));
     }
+
+    @Test
+    void signInReturnsTheUserId() {
+        User stored = new User("player@example.com", encoder.encode("correct horse"), Role.PLAYER);
+        org.springframework.test.util.ReflectionTestUtils.setField(stored, "id", 42L);
+        when(users.findByEmail("player@example.com")).thenReturn(Optional.of(stored));
+
+        assertEquals(42L, service.signIn(new AuthRequest("player@example.com", "correct horse")).userId());
+    }
 }

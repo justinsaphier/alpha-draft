@@ -58,13 +58,14 @@ class AuthControllerTest {
 
     @Test
     void signUpReturnsCreatedWithTokenAndNoPassword() throws Exception {
-        when(authService.signUp(any())).thenReturn(new AuthResponse("token-value", "player@example.com", Role.PLAYER));
+        when(authService.signUp(any())).thenReturn(new AuthResponse("token-value", "player@example.com", Role.PLAYER, 42L));
 
         mockMvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"player@example.com\",\"password\":\"correct horse\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.token").value("token-value"))
                 .andExpect(jsonPath("$.role").value("PLAYER"))
+                .andExpect(jsonPath("$.userId").value(42))
                 .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("password"))));
     }
 
