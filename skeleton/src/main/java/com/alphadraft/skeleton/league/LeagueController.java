@@ -6,6 +6,7 @@ import com.alphadraft.skeleton.model.User;
 import com.alphadraft.skeleton.repository.DailyPriceRepository;
 import com.alphadraft.skeleton.repository.StockRepository;
 import com.alphadraft.skeleton.repository.UserRepository;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.math.BigDecimal;
 import java.security.Principal;
 import java.time.Instant;
@@ -19,6 +20,7 @@ import java.util.Objects;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,15 +30,19 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 // The player's view of the leagues: the list of leagues, joining one, the draft, monthly calls and
-// standings. Admin decisions live in AdminLeagueController.
+// standings. Running a league is in LeagueManageController, invites are in InviteController, and the
+// site admin's endpoints are in AdminLeagueController.
 @RestController
 @RequestMapping("/leagues")
 public class LeagueController {
 
-    // One league in the list, with where the signed-in player stands in it.
+    // One league in the list, with where the signed-in player stands in it. inviteCode is there only for
+    // the league's players and whoever manages it; canManage is true for the commissioner and the site admin.
     public record LeagueCard(int id, String name, LeagueStatus status, int leagueSize, int seasonMonths,
                              String firstMonth, int currentMonth, int acceptedCount, String myStatus,
-                             String myTeamName, String champion) {
+                             String myTeamName, String champion, Instant draftAt, boolean canManage,
+                             @JsonProperty("isCommissioner") boolean isCommissioner, String commissionerTeamName,
+                             String inviteCode) {
     }
 
     // ownerId is the owner's user id, for opening their profile. Null for bots.
@@ -49,9 +55,12 @@ public class LeagueController {
     public record MyTeam(long id, String name, String color, List<RosterSpot> roster) {
     }
 
+    // The last four fields follow the same rules as on LeagueCard.
     public record Summary(int id, String name, LeagueStatus status, int leagueSize, int seasonMonths, Instant draftAt,
                           String firstMonth, int currentMonth, List<String> monthLabels, int finalizedMonths,
-                          int acceptedCount, MyTeam myTeam, String myRequest, List<TeamRow> teams, String champion) {
+                          int acceptedCount, MyTeam myTeam, String myRequest, List<TeamRow> teams, String champion,
+                          boolean canManage, @JsonProperty("isCommissioner") boolean isCommissioner,
+                          String commissionerTeamName, String inviteCode) {
     }
 
     public record DraftPickView(int overall, int round, int spot, String spotLabel, long teamId, String teamName,
@@ -99,15 +108,15 @@ public class LeagueController {
     // The player's teams, the seated players and the trophies are each read once for the whole list,
     // not once per league.
     @GetMapping
-    public List<LeagueCard> leagues(Principal principal) {
+    public List<LeagueCard> leagues(Authentication principal) {
         Map<Integer, Team> mine = new HashMap<>();
         for (Team team : league.teamsOwnedBy(principal.getName())) {
             mine.putIfAbsent(team.getLeagueId(), team);
         }
-        Map<Integer, Integer> accepted = new HashMap<>();
+        Map<Integer, List<Team>> players = new HashMap<>();
         for (Team team : league.seatedTeamsInEveryLeague()) {
             if (!team.isBot()) {
-                accepted.merge(team.getLeagueId(), 1, Integer::sum);
+                players.computeIfAbsent(team.getLeagueId(), id -> new ArrayList<>()).add(team);
             }
         }
         Map<Integer, String> trophyWinners = new HashMap<>();
@@ -117,25 +126,28 @@ public class LeagueController {
         List<LeagueCard> cards = new ArrayList<>();
         for (League current : league.all()) {
             Team team = mine.get(current.getId());
+            List<Team> accepted = players.getOrDefault(current.getId(), List.of());
             cards.add(new LeagueCard(current.getId(), current.getName(), current.getStatus(), current.getLeagueSize(),
                     current.getSeasonMonths(), current.getFirstMonth(), current.getCurrentMonth(),
-                    accepted.getOrDefault(current.getId(), 0),
+                    accepted.size(),
                     team == null ? null : team.getStatus().name(), team == null ? null : team.getName(),
-                    champion(current, trophyWinners.get(current.getId()))));
+                    champion(current, trophyWinners.get(current.getId())), current.getDraftAt(),
+                    LeagueAccess.canManage(current, principal), current.isRunBy(principal.getName()),
+                    commissionerTeam(current, accepted), inviteCodeFor(current, team, principal)));
         }
         return cards;
     }
 
     @GetMapping("/{leagueId}")
-    public Summary summary(@PathVariable int leagueId, Principal principal) {
-        return buildSummary(leagueId, principal.getName());
+    public Summary summary(@PathVariable int leagueId, Authentication principal) {
+        return buildSummary(leagueId, principal);
     }
 
     @PostMapping("/{leagueId}/join")
-    public ResponseEntity<Summary> join(@PathVariable int leagueId, Principal principal,
+    public ResponseEntity<Summary> join(@PathVariable int leagueId, Authentication principal,
                                         @RequestBody Map<String, String> body) {
         league.join(leagueId, principal.getName(), body == null ? null : body.get("teamName"));
-        return ResponseEntity.status(HttpStatus.CREATED).body(buildSummary(leagueId, principal.getName()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(buildSummary(leagueId, principal));
     }
 
     @GetMapping("/{leagueId}/draft")
@@ -218,7 +230,20 @@ public class LeagueController {
         return season.standings(current.getId()).stream().findFirst().map(SeasonService.StandingRow::name).orElse(null);
     }
 
-    private Summary buildSummary(int leagueId, String email) {
+    private static String commissionerTeam(League current, List<Team> seated) {
+        return seated.stream().filter(team -> current.isRunBy(team.getOwnerEmail())).map(Team::getName)
+                .findFirst().orElse(null);
+    }
+
+    // The link to share, for the league's players and whoever manages it. Nobody else may see it: having
+    // it is enough to join.
+    private static String inviteCodeFor(League current, Team mine, Authentication caller) {
+        boolean member = mine != null && mine.getStatus() == TeamStatus.ACCEPTED;
+        return member || LeagueAccess.canManage(current, caller) ? current.getInviteCode() : null;
+    }
+
+    private Summary buildSummary(int leagueId, Authentication caller) {
+        String email = caller.getName();
         League current = league.league(leagueId);
         Team mine = league.teamOf(leagueId, email).orElse(null);
         MyTeam myTeam = null;
@@ -248,7 +273,8 @@ public class LeagueController {
         return new Summary(current.getId(), current.getName(), current.getStatus(), current.getLeagueSize(),
                 current.getSeasonMonths(), current.getDraftAt(), current.getFirstMonth(), current.getCurrentMonth(),
                 CallService.labels(current), season.finalizedMonths(current), accepted, myTeam, myRequest, teams,
-                champion(current));
+                champion(current), LeagueAccess.canManage(current, caller), current.isRunBy(email),
+                commissionerTeam(current, seated), inviteCodeFor(current, mine, caller));
     }
 
     private List<RosterSpot> rosterSpots(long teamId) {

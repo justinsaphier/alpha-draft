@@ -6,7 +6,7 @@ import useTheme from '../../hooks/useTheme.js';
 import { LeaguesProvider } from '../../leagues/LeaguesProvider.jsx';
 import { useLeagueList } from '../../leagues/useLeagueList.js';
 import { readLastLeagueId } from '../../routes/lastLeague.js';
-import { canManageLeague } from '../../routes/leagueSections.js';
+import { canOpenSettings } from '../../routes/leagueSections.js';
 import { leagueIdFromPath } from '../../routes/paths.js';
 import { clearReturnTo } from '../../routes/returnTo.js';
 import '../../styles/shell.css';
@@ -46,7 +46,7 @@ function ShellFrame() {
   const lastStillThere = isLoading || leagues.some((league) => league.id === lastLeagueId);
   const contextLeagueId = routeLeagueId ?? (lastStillThere ? lastLeagueId : null);
   const contextLeague = leagues.find((league) => league.id === contextLeagueId) ?? null;
-  const canManage = canManageLeague(contextLeague, isAdmin);
+  const showSettings = canOpenSettings(contextLeague, isAdmin);
   // The section tabs show inside a league that exists (or while the list is still loading).
   const navLeagueId = routeLeagueId != null && (contextLeague != null || isLoading) ? routeLeagueId : null;
   const tape = useHoldingsTape(isSignedIn ? contextLeagueId : null, token);
@@ -66,7 +66,7 @@ function ShellFrame() {
         isSignedIn={isSignedIn}
         switcherLeagueId={contextLeagueId}
         navLeagueId={navLeagueId}
-        canManage={canManage}
+        showSettings={showSettings}
         theme={theme}
         onToggleTheme={toggleTheme}
       />
@@ -87,7 +87,7 @@ function ShellFrame() {
         <MobileTabBar
           leagueId={contextLeagueId}
           leagueName={contextLeague?.name}
-          canManage={canManage}
+          showSettings={showSettings}
           theme={theme}
           onToggleTheme={toggleTheme}
         />

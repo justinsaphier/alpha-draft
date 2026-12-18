@@ -80,13 +80,13 @@ Every demo account's password is `alphadraft`:
 
 | Account | Who | Try |
 | :---- | :---- | :---- |
-| `admin@alphadraft.test` | League Office (admin) | Accept Emery's request in Rookie Open, start drafts and seasons, correct prices |
-| `alex@alphadraft.test` | Alex Rivera | The main test account: on the clock in Draft Night, owes next month's calls in Wall Street Showdown, can join Rookie Open |
-| `blake@alphadraft.test`, `casey@alphadraft.test`, `dana@alphadraft.test`, `emery@alphadraft.test`, `finley@alphadraft.test`, `gray@alphadraft.test` | Blake Chen, Casey Morgan, Dana Okafor, Emery Brooks, Finley Park, Gray Nakamura | Other players' views; Casey holds a trophy |
+| `admin@alphadraft.test` | League Office (admin) | Open and run any league from its settings, refresh prices, edit the stock pool |
+| `alex@alphadraft.test` | Alex Rivera | The main test account: commissioner of Draft Night and on the clock there, owes next month's calls in Wall Street Showdown, can join Rookie Open |
+| `blake@alphadraft.test`, `casey@alphadraft.test`, `dana@alphadraft.test`, `emery@alphadraft.test`, `finley@alphadraft.test`, `gray@alphadraft.test` | Blake Chen, Casey Morgan, Dana Okafor, Emery Brooks, Finley Park, Gray Nakamura | Other players' views; Blake is the commissioner of Rookie Open, Casey holds a trophy |
 
 | Demo league | Phase | What it shows |
 | :---- | :---- | :---- |
-| Rookie Open | Sign-ups | Three players in, seats open, Emery's request waiting for the admin, the draft about a day away |
+| Rookie Open | Sign-ups | Three players in, seats open, Emery's request waiting for Blake, its commissioner, the draft about a day away |
 | Draft Night | Draft | Round 2 under way and Alex on the clock with an hour to pick (if the hour runs out the app picks for him and the clock moves on, as it would for anyone) |
 | Wall Street Showdown | Season | A six-month season three months in: scored months, live scores for this month, calls for next month sent by everyone but Alex |
 | Founders Cup | Complete | A finished three-month season with standings and Casey's trophy |
@@ -256,12 +256,14 @@ A few rules the team should settle explicitly before they come up mid-sprint:
 
 Start the backend and frontend as in [Run it locally in two minutes](#run-it-locally-in-two-minutes); the demo leagues show every step below already under way.
 
-1. **Players** create an account, then ask to join with a team name.
-2. **Admin** (Admin tab) accepts each request. The league size (6–10) decides how many bot teams fill the rest.
-3. **Admin** sets the draft day and time, or starts the draft by hand. The draft also starts on its own at the set time. Bots pick on their turns; players pick in the Draft room.
-4. **Admin** sets the season's first month (for example `2026-12`) and starts the season. A season runs 1 to 12 months (three unless the admin changes it).
+1. Any player can **create a league** and becomes its **commissioner**. They pick the name, size (6–10 teams), first month, length (1 to 12 months), pick timer and, if they like, a draft day.
+2. Friends join straight away with the **invite link** (or its code). Anyone else can ask to join an open league, and the commissioner accepts or declines. Bot teams fill the empty seats when the draft starts.
+3. The **draft** starts by itself at the set time, or when the commissioner starts it. Bots pick on their turns; players pick in the Draft room.
+4. After the draft the commissioner **starts the season**.
 5. Each month, players set long or short on every roster stock and one 2x pick, then submit. Calls lock when the month starts; a player who does not submit carries over last month's calls. Bots submit random calls.
-6. **Admin** refreshes closing prices and finalizes each month once every drafted stock has a price. A price can be corrected by hand; corrections are recorded in the audit log.
+6. Each month closes by itself once it is over and its prices are in. The commissioner can also close it, or correct a price by hand; corrections are recorded in the league's log.
+
+The commissioner does all of this under the league's **Settings**, where every player can also rename their team, change its color, or leave before the draft. The site admin can do the same in every league, and runs the ones without a commissioner (all leagues made before commissioners existed).
 
 Points per month = sum over the roster of (±return % × 2 for the 2x pick), with a short call flipping the sign. The season total is the sum of finished months.
 

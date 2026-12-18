@@ -6,8 +6,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 // Turns league rule violations into a { "message": ... } body with the right status. The frontend
-// shows the message to the user as is.
-@RestControllerAdvice(assignableTypes = {LeagueController.class, AdminLeagueController.class})
+// shows the message to the user as is. It covers every controller, so a new one needs no wiring.
+@RestControllerAdvice
 public class LeagueErrorHandler {
 
     @ExceptionHandler(LeagueException.class)

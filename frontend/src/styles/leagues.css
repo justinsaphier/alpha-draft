@@ -1,0 +1,724 @@
+/* Starting, joining and running a league: /leagues, /leagues/new, /join, league settings, /admin. */
+
+/* Page frames --------------------------------------------------------------------------------- */
+
+.lg-narrow {
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.lg-page,
+.lg-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.lg-page .page-header,
+.lg-settings .page-header {
+  margin-bottom: 0;
+}
+
+.lg-header {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.lg-section {
+  margin-top: 12px;
+}
+
+.lg-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 860px;
+}
+
+.lg-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+/* Names are typed by people, so a long one without spaces must still wrap. */
+.lg-break {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A section title in sentence case, in place of the small capitals h2 uses. */
+.lg-title,
+.panel .lg-title {
+  margin: 0;
+  font-size: 1.15rem;
+  text-transform: none;
+  letter-spacing: -0.01em;
+}
+
+.lg-title:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.lg-spaced {
+  margin: 8px 0 0;
+}
+
+/* Touch size for everything pressed on these pages. */
+.lg-page .button,
+.lg-narrow .button,
+.lg-settings .button,
+.lg-move .button,
+.lg-wide,
+.lg-dialog .button {
+  min-height: 44px;
+}
+
+.lg-wide {
+  width: 100%;
+}
+
+/* Forms --------------------------------------------------------------------------------------- */
+
+.lg-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.lg-form .actions {
+  margin-top: 0;
+}
+
+.lg-form .field-error {
+  margin-top: -8px;
+}
+
+.lg-form__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.lg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.lg-field__label {
+  color: var(--text-h);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.lg-field input,
+.lg-field select,
+.lg-code input,
+.lg-invite__url {
+  width: 100%;
+  min-height: 44px;
+}
+
+/* Phones zoom in on inputs with text under 16px. */
+@media (max-width: 640px) {
+  .lg-field input,
+  .lg-field select,
+  .lg-code input {
+    font-size: 1rem;
+  }
+}
+
+.lg-fixed {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text-h);
+}
+
+.lg-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.lg-fieldset legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.lg-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lg-choice,
+.lg-swatch {
+  position: relative;
+  cursor: pointer;
+}
+
+.lg-choice span {
+  display: grid;
+  place-items: center;
+  min-width: 48px;
+  min-height: 44px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-h);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.lg-choice input:checked + span {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.lg-choice input:focus-visible + span {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+}
+
+.lg-choice input:disabled + span {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.lg-radio {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--text-h);
+  cursor: pointer;
+}
+
+.lg-radio input {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.lg-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.lg-swatch {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+
+.lg-swatch__dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--swatch);
+}
+
+/* Taken by another team: a ring with a small middle, so it does not rest on color alone. */
+.lg-swatch__dot.is-taken {
+  background: radial-gradient(circle, var(--swatch) 32%, transparent 34%);
+  border: 2px solid var(--swatch);
+}
+
+.lg-swatch input:checked + .lg-swatch__dot {
+  box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--text-h);
+}
+
+.lg-swatch input:focus-visible + .lg-swatch__dot {
+  box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--accent);
+}
+
+.lg-code {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 520px;
+}
+
+.lg-code input {
+  flex: 1 1 200px;
+  width: auto;
+}
+
+/* Term and value rows: the review step, the invite, fixed settings ----------------------------- */
+
+.lg-facts {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.lg-facts > div {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.lg-facts dt {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.lg-facts dd {
+  margin: 0;
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+}
+
+.lg-facts .text-link {
+  min-height: 44px;
+  padding: 0 4px;
+  font-size: 0.86rem;
+}
+
+/* Steps of the create page -------------------------------------------------------------------- */
+
+.lg-steps {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.lg-steps li {
+  flex: 1;
+  min-width: 0;
+  border-top: 3px solid var(--border);
+}
+
+.lg-steps li.is-done,
+.lg-steps li.is-current {
+  border-top-color: var(--accent);
+}
+
+.lg-steps__link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 0.86rem;
+  text-align: left;
+}
+
+button.lg-steps__link {
+  cursor: pointer;
+}
+
+button.lg-steps__link:hover,
+.lg-steps .is-current .lg-steps__link {
+  color: var(--text-h);
+}
+
+.lg-steps .is-current .lg-steps__link {
+  font-weight: 600;
+}
+
+.lg-steps__number {
+  font-family: var(--mono);
+}
+
+@media (max-width: 480px) {
+  .lg-steps__link {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+    font-size: 0.78rem;
+  }
+}
+
+.lg-celebrate {
+  border-top: 2px solid var(--accent);
+}
+
+.lg-celebrate h1 {
+  overflow-wrap: anywhere;
+}
+
+/* Invite link --------------------------------------------------------------------------------- */
+
+.lg-invite {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lg-invite__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lg-invite__url {
+  flex: 1 1 220px;
+  width: auto;
+  font-family: var(--mono);
+  font-size: 0.84rem;
+}
+
+/* League cards -------------------------------------------------------------------------------- */
+
+.lg-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lg-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.lg-card.is-current {
+  border-color: var(--border-strong);
+}
+
+.lg-card.is-urgent {
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.lg-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lg-card__head h2 {
+  margin: 0;
+}
+
+.lg-card__head .badge {
+  flex-shrink: 0;
+  margin-left: 0;
+}
+
+.lg-card__name {
+  min-width: 0;
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+.lg-card__name a,
+.lg-rows a:not(.button) {
+  color: var(--text-h);
+  text-decoration: none;
+}
+
+.lg-card__name a:hover,
+.lg-rows a:not(.button):hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.lg-card__step {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lg-card__text {
+  color: var(--text-h);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.lg-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+/* Rows: other leagues, every league on the admin page ------------------------------------------ */
+
+.lg-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lg-rows li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-height: 52px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.lg-others summary {
+  min-height: 44px;
+  padding: 10px 0;
+  color: var(--text-h);
+  cursor: pointer;
+}
+
+/* Settings ------------------------------------------------------------------------------------ */
+
+.lg-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+}
+
+.lg-tabs__link {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.lg-tabs__link:hover,
+.lg-tabs__link.is-current {
+  color: var(--text-h);
+}
+
+.lg-tabs__link.is-current {
+  border-bottom-color: var(--accent);
+}
+
+/* The row scrolls sideways, which would clip an outer ring. */
+.lg-tabs__link:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.lg-count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 0.76rem;
+  line-height: 20px;
+  text-align: center;
+}
+
+.lg-people {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lg-people li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.lg-people__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lg-person {
+  display: flex;
+  flex: 1 1 200px;
+  align-items: center;
+  min-width: 0;
+}
+
+.lg-person__text {
+  min-width: 0;
+}
+
+.lg-reset {
+  display: block;
+  min-height: 32px;
+  margin-left: auto;
+  font-family: var(--sans);
+  font-size: 0.78rem;
+}
+
+.lg-log {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lg-log li {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 2px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+@media (max-width: 560px) {
+  .lg-log li {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Admin numbers ------------------------------------------------------------------------------- */
+
+.lg-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.lg-stats > div {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.lg-stats dt {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.lg-stats dd {
+  margin: 4px 0 0;
+}
+
+.lg-stats dt + dd {
+  color: var(--text-h);
+  font-size: 1.3rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Invite page's card when there is no form in it ----------------------------------------------- */
+
+.lg-move {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.auth-card .lg-title + .lg-form {
+  margin-top: 16px;
+}
+
+/* Confirm dialog ------------------------------------------------------------------------------ */
+
+.lg-dialog {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.lg-dialog__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.lg-dialog__panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 440px;
+  max-height: calc(100svh - 32px);
+  overflow-y: auto;
+  padding: 22px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  animation: lg-dialog-in 0.16s ease-out;
+}
+
+@keyframes lg-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.lg-dialog__title {
+  margin: 0;
+  font-size: 1.1rem;
+  text-transform: none;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.lg-dialog__body {
+  overflow-wrap: anywhere;
+}
+
+.lg-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+/* White on the dark theme's lighter red is too faint to read. */
+.lg-dialog .button--danger-solid {
+  color: var(--bg);
+}

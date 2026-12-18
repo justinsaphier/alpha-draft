@@ -20,7 +20,7 @@ const ICONS = { home: 'home', calls: 'calls', standings: 'standings', draft: 'dr
 
 // The phone's bottom tab bar: Home, Calls, Standings and Draft for the league you are in (or last
 // opened), and More, a sheet with everything else. CSS shows it only on narrow screens.
-function MobileTabBar({ leagueId, leagueName, canManage, theme, onToggleTheme }) {
+function MobileTabBar({ leagueId, leagueName, showSettings, theme, onToggleTheme }) {
   const { pathname, key } = useLocation();
   const { isAdmin } = useAuth();
   const signOut = useSignOut();
@@ -30,7 +30,7 @@ function MobileTabBar({ leagueId, leagueName, canManage, theme, onToggleTheme })
   const moreOpen = openOn !== null && openOn === key;
   const closeMore = useCallback(() => setOpenOn(null), []);
 
-  const sections = leagueId == null ? [] : leagueSections(canManage);
+  const sections = leagueId == null ? [] : leagueSections(showSettings);
   const inThisLeague = leagueIdFromPath(pathname) === leagueId;
   const activeSection = inThisLeague ? leagueSectionOf(pathname) : null;
   const tabs =

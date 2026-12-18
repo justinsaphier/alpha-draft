@@ -13,7 +13,7 @@ import ThemeToggle from './ThemeToggle.jsx';
 // badge once signed in: LIVE while prices stream every second), the theme and the
 // account menu, then the league's section tabs when you are inside a league, then the
 // "waking up the server" strip when it is needed.
-function AppHeader({ isSignedIn, switcherLeagueId, navLeagueId, canManage, theme, onToggleTheme }) {
+function AppHeader({ isSignedIn, switcherLeagueId, navLeagueId, showSettings, theme, onToggleTheme }) {
   const { pathname } = useLocation();
   return (
     <header className="app-header">
@@ -34,7 +34,7 @@ function AppHeader({ isSignedIn, switcherLeagueId, navLeagueId, canManage, theme
           )}
         </div>
       </div>
-      {navLeagueId != null && <LeagueNav leagueId={navLeagueId} canManage={canManage} />}
+      {navLeagueId != null && <LeagueNav leagueId={navLeagueId} showSettings={showSettings} />}
       <ServerStatusBanner />
     </header>
   );
