@@ -17,7 +17,7 @@ public class LeagueOverviewService {
     // for callsMonth; rank and points count finished months only, and rank is null before the first one.
     public record Overview(int leagueId, Instant draftAt, boolean myTurn, String onTheClock, Instant onTheClockUntil,
                            Integer callsMonth, String callsLabel, Boolean callsSubmitted, LocalDate callsDueBy,
-                           Integer rank, Integer teamCount, Double points, Double livePoints, int pendingRequests) {
+                           Integer rank, Integer teamCount, Double points, int pendingRequests) {
     }
 
     private final LeagueService league;
@@ -75,7 +75,6 @@ public class LeagueOverviewService {
         Integer rank = null;
         Integer teamCount = null;
         Double points = null;
-        Double live = null;
         if (current.getStatus() == LeagueStatus.IN_SEASON || current.getStatus() == LeagueStatus.COMPLETE) {
             List<SeasonService.StandingRow> table = season.standings(id);
             teamCount = table.size();
@@ -83,7 +82,6 @@ public class LeagueOverviewService {
                 if (row.teamId() == mine.getId()) {
                     rank = row.monthly().isEmpty() ? null : row.rank();
                     points = row.total();
-                    live = row.live();
                 }
             }
         }
@@ -91,6 +89,6 @@ public class LeagueOverviewService {
         boolean waiting = current.isRunBy(email) && current.getStatus() == LeagueStatus.REGISTRATION;
         int pending = waiting ? league.teamsWithStatus(id, TeamStatus.PENDING).size() : 0;
         return new Overview(id, current.getDraftAt(), myTurn, onTheClock, until, callsMonth, callsLabel, submitted, dueBy,
-                rank, teamCount, points, live, pending);
+                rank, teamCount, points, pending);
     }
 }
