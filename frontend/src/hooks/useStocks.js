@@ -13,6 +13,7 @@ function useStocks(token, onUnauthorized) {
   const [error, setError] = useState(null);
   const [actionError, setActionError] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
 
   const onUnauthorizedRef = useRef(onUnauthorized);
   useEffect(() => {
@@ -33,7 +34,14 @@ function useStocks(token, onUnauthorized) {
         setError(err.message);
       })
       .finally(() => setIsLoading(false));
-  }, [token, reportIfUnauthorized]);
+  }, [token, reportIfUnauthorized, attempt]);
+
+  // Tries again after a failed load.
+  function reload() {
+    setError(null);
+    setIsLoading(true);
+    setAttempt((n) => n + 1);
+  }
 
   // Shared by add/edit/remove: clears the last error, runs the action, and on
   // failure records "<failurePrefix>: <reason>". Rethrows when the caller
@@ -77,7 +85,7 @@ function useStocks(token, onUnauthorized) {
     );
   }
 
-  return { stocks, isLoading, error, actionError, addStock, editStock, removeStock };
+  return { stocks, isLoading, error, actionError, reload, addStock, editStock, removeStock };
 }
 
 export default useStocks;

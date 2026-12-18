@@ -1,16 +1,18 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import usePrices from './usePrices.js';
+import { getStockStats } from '../services/stockResearchService.js';
 import * as stockService from '../services/stockService.js';
 
 vi.mock('../services/stockService.js');
+vi.mock('../services/stockResearchService.js');
 
-const PRICE = { stockId: 1, closePrice: 230.5, tradeDate: '2026-11-13', source: 'twelvedata' };
+const PRICE = { stockId: 1, ticker: 'AAPL', lastClose: 230.5, lastCloseDate: '2026-11-13', month: 2.5 };
 const IDLE = { configured: true, running: false, lastFinishedAt: null, lastStored: null, lastError: null };
 
 beforeEach(() => {
   vi.resetAllMocks();
-  stockService.getLatestPrices.mockResolvedValue([PRICE]);
+  getStockStats.mockResolvedValue([PRICE]);
   stockService.getRefreshStatus.mockResolvedValue(IDLE);
 });
 
@@ -21,7 +23,7 @@ afterEach(() => {
 test('loads prices keyed by stock id for everyone', async () => {
   const { result } = renderHook(() => usePrices('player-token', false, () => {}));
 
-  await waitFor(() => expect(result.current.pricesByStockId[1]).toEqual(PRICE));
+  await waitFor(() => expect(result.current.statsByStockId[1]).toEqual(PRICE));
   expect(stockService.getRefreshStatus).not.toHaveBeenCalled();
 });
 
@@ -65,5 +67,5 @@ test('while a refresh runs it polls, then reloads the prices when it finishes', 
 
   await waitFor(() => expect(result.current.status.running).toBe(false));
   // Once after the start and once more after the run finished.
-  expect(stockService.getLatestPrices.mock.calls.length).toBeGreaterThanOrEqual(2);
+  expect(getStockStats.mock.calls.length).toBeGreaterThanOrEqual(2);
 });
