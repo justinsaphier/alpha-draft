@@ -45,5 +45,7 @@ export function leagueSectionOf(pathname) {
   if (!part) return 'home';
   if (part === 'teams') return 'standings';
   if (part === 'moves' || part === 'transactions') return 'trades';
+  if (part === 'recap') return 'home';
+  if (part === 'power-rankings') return 'standings';
   return LEAGUE_SECTIONS.some((section) => section.id === part) ? part : null;
 }

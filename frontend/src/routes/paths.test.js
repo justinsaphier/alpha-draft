@@ -40,6 +40,10 @@ describe('paths', () => {
     expect(paths.moves(3)).toBe('/leagues/3/moves');
     expect(paths.moves(3, 'BRK.B')).toBe('/leagues/3/moves?add=BRK.B');
     expect(paths.transactions(3)).toBe('/leagues/3/transactions');
+    expect(paths.recap(3)).toBe('/leagues/3/recap');
+    expect(paths.recap(3, 2)).toBe('/leagues/3/recap/2');
+    expect(paths.powerRankings(3)).toBe('/leagues/3/power-rankings');
+    expect(paths.howToPlay()).toBe('/how-to-play');
   });
 
   it('encodes values, so a ticker or invite code can never break out of its segment', () => {

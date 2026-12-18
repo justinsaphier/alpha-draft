@@ -5,6 +5,7 @@ const league = (leagueId) => `/leagues/${segment(leagueId)}`;
 
 export const paths = {
   home: () => '/',
+  howToPlay: () => '/how-to-play',
 
   // Leagues
   leagues: () => '/leagues',
@@ -20,6 +21,9 @@ export const paths = {
   stock: (leagueId, ticker) => `${league(leagueId)}/stocks/${segment(ticker)}`,
   team: (leagueId, teamId) => `${league(leagueId)}/teams/${segment(teamId)}`,
   compare: (leagueId) => `${league(leagueId)}/compare`,
+  // A month's recap (1-based season month), or the latest scored month without one.
+  recap: (leagueId, month) => `${league(leagueId)}/recap${month == null ? '' : `/${segment(month)}`}`,
+  powerRankings: (leagueId) => `${league(leagueId)}/power-rankings`,
   leagueSettings: (leagueId) => `${league(leagueId)}/settings`,
   // Trades and roster moves. proposeTrade(id, teamId) opens the offer form aimed at that team;
   // moves(id, ticker) opens add/drop with that free agent picked.
@@ -55,7 +59,7 @@ export function leagueIdFromPath(pathname) {
 }
 
 // Sections that exist in every league, so switching league can keep you on the same one.
-const SAME_SECTION = ['calls', 'standings', 'draft', 'stocks', 'trades', 'transactions', 'compare', 'settings'];
+const SAME_SECTION = ['calls', 'standings', 'draft', 'stocks', 'trades', 'transactions', 'compare', 'recap', 'power-rankings', 'settings'];
 // Pages about one team or stock have no twin in another league, so go to the nearest list instead.
 const NEAREST_SECTION = { teams: 'standings', moves: 'trades' };
 

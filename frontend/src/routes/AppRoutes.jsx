@@ -26,8 +26,10 @@ import { LeagueScreen, Screen } from './Screen.jsx';
 //   /leagues/:id/teams/:teamId one team               /leagues/:id/compare        two teams
 //   /leagues/:id/trades        trade center           /leagues/:id/trades/new?with=<teamId>  offer a trade
 //   /leagues/:id/moves?add=<ticker>  add/drop a free agent   /leagues/:id/transactions  league moves log
+//   /leagues/:id/recap[/:month]  monthly recap       /leagues/:id/power-rankings  power rankings
 //   /leagues/:id/settings      league settings
 //   /join/:inviteCode          invite link (works signed out)
+//   /how-to-play               the rules (works signed out)
 //   /trophies  /profile  /users/:userId  /stocks  /admin  /reset-password?token=…
 function AppRoutes() {
   return (
@@ -39,6 +41,14 @@ function AppRoutes() {
           element={
             <Screen title="Reset your password">
               <ResetPasswordPage />
+            </Screen>
+          }
+        />
+        <Route
+          path="how-to-play"
+          element={
+            <Screen title="How to play">
+              <pages.HowToPlayPage />
             </Screen>
           }
         />
@@ -80,6 +90,9 @@ function AppRoutes() {
             <Route path="trades/new" element={<LeagueScreen page={pages.ProposeTradePage} title="Propose a trade" />} />
             <Route path="moves" element={<LeagueScreen page={pages.MovesPage} title="Add / drop" />} />
             <Route path="transactions" element={<LeagueScreen page={pages.TransactionsPage} title="Transactions" />} />
+            <Route path="recap" element={<LeagueScreen page={pages.RecapPage} title="Monthly recap" />} />
+            <Route path="recap/:month" element={<LeagueScreen page={pages.RecapPage} title="Monthly recap" />} />
+            <Route path="power-rankings" element={<LeagueScreen page={pages.PowerRankingsPage} title="Power rankings" />} />
             <Route path="compare" element={<LeagueScreen page={pages.ComparePage} title="Compare teams" />} />
             <Route path="settings" element={<LeagueScreen page={pages.LeagueSettingsPage} title="League settings" />} />
             <Route path="*" element={<LeagueScreen page={NotFoundPage} title="Page not found" />} />
