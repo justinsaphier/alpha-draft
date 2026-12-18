@@ -61,17 +61,32 @@ class LiveCloseBookTest {
 
     // A fresh database: the book is first read before the stock pool is seeded (dev mode's demo
     // data, or a first deploy). Once the stocks exist, the next lookup must find them instead of
-    // calling every ticker unknown until the scheduled reload minutes later.
+    // waiting minutes for the scheduled reload.
     @Test
     void anEmptyPoolIsLookedUpAgainOnceTheStocksExist() {
         LiveCloseBook book = new LiveCloseBook(stocks, prices, NO_PREVIOUS_CLOSES, 0L);
-        assertFalse(book.isInPool("AAPL"));
+        assertTrue(book.latestClose("AAPL").isEmpty());
 
         Stock apple = stocks.save(new Stock(0, "AAPL", "Apple Inc.", "Information Technology"));
         prices.save(new DailyPrice(apple.getId(), LocalDate.parse("2026-12-17"), new BigDecimal("233.0000"), "dev"));
 
-        assertTrue(book.isInPool("AAPL"));
         assertEquals(new BigDecimal("233.0000"), book.latestClose("AAPL").orElseThrow());
+        assertTrue(book.isInPool("AAPL"));
+        assertFalse(book.isInPool("TYPO"));
+    }
+
+    // Until the pool has loaded, no real stock may be called unknown (that page would get no live
+    // prices until its stream reconnects); afterwards typos are told apart again.
+    @Test
+    void beforeThePoolLoadsEveryTickerGetsTheBenefitOfTheDoubt() {
+        LiveCloseBook book = new LiveCloseBook(stocks, prices, NO_PREVIOUS_CLOSES, Long.MAX_VALUE);
+        assertTrue(book.isInPool("AAPL"));
+        assertTrue(book.isInPool("TYPO"));
+
+        stocks.save(new Stock(0, "AAPL", "Apple Inc.", "Information Technology"));
+        book.reload();
+        assertTrue(book.isInPool("AAPL"));
+        assertFalse(book.isInPool("TYPO"));
     }
 
     @Test

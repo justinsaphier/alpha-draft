@@ -91,10 +91,13 @@ public class LiveCloseBook {
         return closes(ticker).map(Closes::latest);
     }
 
-    // True if the ticker is in the stock pool (case-sensitive; callers upper-case first).
+    // True if the ticker is in the stock pool (case-sensitive; callers upper-case first). Until the
+    // pool has loaded (just after a cold start, or while the database is unreachable) every ticker
+    // gets the benefit of the doubt: a typo costs one wasted subscription, but calling a real stock
+    // unknown would leave that page without live prices until its stream reconnects.
     public boolean isInPool(String ticker) {
         ensureLoaded();
-        return pool.contains(ticker);
+        return !loaded || pool.contains(ticker);
     }
 
     @EventListener
@@ -136,9 +139,16 @@ public class LiveCloseBook {
         }
     }
 
+    // Synchronized with reload, so a request that arrives during the first load (on the startup
+    // thread) waits for it instead of reading the still-empty book.
     private void ensureLoaded() {
-        if (!loaded && (lastAttempt == 0 || System.nanoTime() - lastAttempt >= retryNanos)) {
-            reload();
+        if (loaded) {
+            return;
+        }
+        synchronized (this) {
+            if (!loaded && (lastAttempt == 0 || System.nanoTime() - lastAttempt >= retryNanos)) {
+                reload();
+            }
         }
     }
 }
