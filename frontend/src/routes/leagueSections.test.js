@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canManageLeague, leagueSectionOf, leagueSections } from './leagueSections.js';
+import { canManageLeague, canOpenSettings, leagueSectionOf, leagueSections } from './leagueSections.js';
 
 describe('leagueSectionOf', () => {
   it('names the section a league address is in', () => {
@@ -24,7 +24,7 @@ describe('leagueSectionOf', () => {
 });
 
 describe('leagueSections', () => {
-  it('lists Settings only for someone who can manage the league', () => {
+  it('lists Settings only for someone who may open them', () => {
     expect(leagueSections(false).map((s) => s.id)).toEqual(['home', 'calls', 'standings', 'draft', 'stocks', 'trades', 'compare']);
     expect(leagueSections(true).map((s) => s.id)).toContain('settings');
   });
@@ -36,12 +36,22 @@ describe('leagueSections', () => {
   });
 });
 
+describe('canOpenSettings', () => {
+  it('is for the league’s players and whoever runs it', () => {
+    expect(canOpenSettings({ myStatus: 'ACCEPTED', canManage: false }, false)).toBe(true);
+    expect(canOpenSettings({ myStatus: null, canManage: true }, false)).toBe(true);
+    expect(canOpenSettings({ myStatus: null }, true)).toBe(true);
+    expect(canOpenSettings({ myStatus: 'PENDING', canManage: false }, false)).toBe(false);
+    expect(canOpenSettings(null, false)).toBe(false);
+  });
+});
+
 describe('canManageLeague', () => {
   it('lets the site admin manage any league', () => {
     expect(canManageLeague(null, true)).toBe(true);
   });
 
-  it('lets a commissioner manage theirs once the backend flags it', () => {
+  it('lets a commissioner manage theirs', () => {
     expect(canManageLeague({ canManage: true }, false)).toBe(true);
     expect(canManageLeague({ canManage: false }, false)).toBe(false);
     expect(canManageLeague(null, false)).toBe(false);

@@ -1,16 +1,15 @@
-import { Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router';
 import { useAuth } from '../auth/useAuth.js';
 import AppShell from '../components/layout/AppShell.jsx';
 import ErrorState from '../components/ui/ErrorState.jsx';
 import { PageSkeleton } from '../components/ui/Skeleton.jsx';
-import { pickLeague } from '../hooks/useLeagues.js';
 import { useLeagueList } from '../leagues/useLeagueList.js';
 import JoinLeaguePage from '../pages/JoinLeaguePage.jsx';
 import NotFoundPage from '../pages/NotFoundPage.jsx';
 import ResetPasswordPage from '../pages/ResetPasswordPage.jsx';
 import { RequireAdmin, RequireAuth } from './guards.jsx';
 import HomeRoute from './HomeRoute.jsx';
-import { forgetLeague, readLastLeagueId } from './lastLeague.js';
+import { readLastLeagueId } from './lastLeague.js';
 import * as pages from './lazyPages.js';
 import LeagueLayout from './LeagueLayout.jsx';
 import { parseId, paths } from './paths.js';
@@ -65,7 +64,7 @@ function AppRoutes() {
           <Route
             path="leagues"
             element={
-              <Screen title="Leagues">
+              <Screen title="My leagues">
                 <LeaguesRoute />
               </Screen>
             }
@@ -198,43 +197,14 @@ function PlayerRoute() {
   return <pages.ProfilePage key={userId} userId={userId} token={token} onUnauthorized={expireSession} onBack={goBack} />;
 }
 
-// The admin console runs one league at a time: ?league=<id>, else the league last opened.
+// The site admin's page. Running one league happens in that league's settings.
 function AdminRoute() {
   const { token, expireSession } = useAuth();
-  const { leagues, isLoading, reload } = useLeagueList();
-  const [params, setParams] = useSearchParams();
+  const { leagues, isLoading } = useLeagueList();
   if (isLoading) {
-    return <PageSkeleton label="Loading the admin console…" />;
+    return <PageSkeleton label="Loading the admin page…" />;
   }
-  const leagueId = pickLeague(leagues, parseId(params.get('league')) ?? readLastLeagueId());
-  const choose = (id) => setParams(id == null ? {} : { league: String(id) }, { replace: true });
-
-  // After a league is created (id) or deleted (null), reload the list everyone shares.
-  async function onLeaguesChanged(id) {
-    if (id == null) forgetLeague(leagueId);
-    await reload();
-    choose(id);
-  }
-
-  return (
-    <>
-      {leagues.length > 1 && (
-        <div className="admin-picker">
-          <label className="field-inline">
-            League
-            <select value={leagueId ?? ''} onChange={(event) => choose(Number(event.target.value))}>
-              {leagues.map((league) => (
-                <option key={league.id} value={league.id}>
-                  {league.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-      )}
-      <pages.AdminPage leagueId={leagueId} token={token} onUnauthorized={expireSession} onLeaguesChanged={onLeaguesChanged} />
-    </>
-  );
+  return <pages.AdminPage leagues={leagues} token={token} onUnauthorized={expireSession} />;
 }
 
 export default AppRoutes;

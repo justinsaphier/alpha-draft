@@ -62,6 +62,21 @@ const LEAGUES = [
   card(8, 'Pending League', 'REGISTRATION', 'PENDING', 'Hopefuls'),
 ];
 
+const INVITE = {
+  leagueId: 12,
+  name: 'Night Owls',
+  status: 'REGISTRATION',
+  leagueSize: 8,
+  seatsLeft: 6,
+  firstMonth: '2027-01',
+  seasonMonths: 3,
+  draftAt: null,
+  pickSeconds: 90,
+  commissionerTeamName: 'Owl Capital',
+  teams: [{ name: 'Owl Capital', color: '#0ea5e9' }],
+  myStatus: null,
+};
+
 const json = (status, body) =>
   new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -76,6 +91,7 @@ function mockBackend() {
       return typeof api.leagues === 'number' ? json(api.leagues, { message: 'Nope' }) : json(200, api.leagues);
     }
     if (method === 'GET' && /^\/leagues\/\d+\/live$/.test(path)) return json(200, []);
+    if (method === 'GET' && path === '/invites/abc123') return json(200, INVITE);
     if (method === 'POST' && path === '/auth/signin') return json(200, api.signIn);
     return json(404, { message: 'Not found' });
   });
@@ -183,8 +199,15 @@ describe('league pages', () => {
     expect(screen.getByRole('link', { name: 'Back to the league' })).toHaveAttribute('href', '/leagues/3');
   });
 
-  it('shows Settings only to someone who can manage the league', async () => {
+  it('shows Settings to the league’s players', async () => {
     renderApp({ route: '/leagues/3', session: PLAYER });
+    const nav = await screen.findByRole('navigation', { name: 'League' });
+    expect(await within(nav).findByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/leagues/3/settings');
+  });
+
+  it('hides Settings from someone without a team there', async () => {
+    renderApp({ route: '/leagues/5', session: PLAYER });
+    await heading('League home for league 5');
     const nav = await screen.findByRole('navigation', { name: 'League' });
     expect(within(nav).queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument();
   });
@@ -207,8 +230,7 @@ describe('guards', () => {
   it('opens /admin for the site admin', async () => {
     renderApp({ route: '/admin', session: ADMIN });
 
-    // The console opens on the league the admin plays in.
-    expect(await heading('Admin page for league 3')).toBeInTheDocument();
+    expect(await heading('Admin page')).toBeInTheDocument();
     expect(document.title).toBe('Site admin · Alpha Draft');
   });
 
@@ -259,20 +281,19 @@ describe('coming back after signing in', () => {
   it('shows an invite link to a signed-out visitor, with the sign-up form first', async () => {
     renderApp({ route: '/join/abc123' });
 
-    expect(await heading('You’re invited to an Alpha Draft league')).toBeInTheDocument();
+    expect(await heading('You’re invited to Night Owls')).toBeInTheDocument();
     expect(screen.getByRole('form', { name: 'Create account' })).toBeInTheDocument();
-    expect(screen.getByText('abc123')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     await signInThroughForm();
 
-    expect(await heading('Joining by invite link')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Join the league' })).toBeInTheDocument();
     expect(currentLocation()).toBe('/join/abc123');
   });
 
   it('returns to an invite link after signing in on the home page', async () => {
     renderApp({ route: '/join/abc123' });
-    await heading('You’re invited to an Alpha Draft league');
+    await heading('You’re invited to Night Owls');
 
     // The header's sign-in link leads to the landing page, which says why it is asking.
     fireEvent.click(screen.getByRole('link', { name: 'Sign in' }));
@@ -280,7 +301,7 @@ describe('coming back after signing in', () => {
 
     await signInThroughForm();
 
-    expect(await heading('Joining by invite link')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Join the league' })).toBeInTheDocument();
     expect(currentLocation()).toBe('/join/abc123');
   });
 

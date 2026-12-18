@@ -20,7 +20,6 @@ describe('paths', () => {
     expect(paths.trophies()).toBe('/trophies');
     expect(paths.allStocks()).toBe('/stocks');
     expect(paths.admin()).toBe('/admin');
-    expect(paths.admin(3)).toBe('/admin?league=3');
     expect(paths.resetPassword('t0k3n')).toBe('/reset-password?token=t0k3n');
   });
 

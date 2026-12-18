@@ -12,7 +12,7 @@ export const LEAGUE_SECTIONS = [
   { id: 'stocks', label: 'Stocks', to: paths.stocks, preload: pages.StocksPage.preload },
   { id: 'trades', label: 'Trades', to: paths.trades, preload: pages.TradesPage.preload },
   { id: 'compare', label: 'Compare', to: paths.compare, preload: pages.ComparePage.preload },
-  { id: 'settings', label: 'Settings', to: paths.leagueSettings, manageOnly: true, preload: pages.LeagueSettingsPage.preload },
+  { id: 'settings', label: 'Settings', to: paths.leagueSettings, membersOnly: true, preload: pages.LeagueSettingsPage.preload },
 ];
 
 // How many sections the phone's bottom tab bar shows before "More".
@@ -26,14 +26,18 @@ export function prefetch(target) {
   });
 }
 
-// Who may open a league's settings. Today only the site admin. The commissioner role arrives in
-// phase 2: the backend will flag it with canManage: true on the league (list card and summary).
+// Who may run a league: its commissioner (the backend flags it with canManage) and the site admin.
 export function canManageLeague(league, isAdmin) {
   return Boolean(isAdmin || league?.canManage);
 }
 
-export function leagueSections(canManage) {
-  return LEAGUE_SECTIONS.filter((section) => !section.manageOnly || canManage);
+// Who finds something in a league's settings: its players (their own team) and whoever runs it.
+export function canOpenSettings(league, isAdmin) {
+  return canManageLeague(league, isAdmin) || league?.myStatus === 'ACCEPTED';
+}
+
+export function leagueSections(showSettings) {
+  return LEAGUE_SECTIONS.filter((section) => !section.membersOnly || showSettings);
 }
 
 // Which section a path is in: /leagues/3 -> 'home', /leagues/3/teams/9 -> 'standings' (a team is

@@ -5,9 +5,9 @@ import MobileTabBar from './MobileTabBar.jsx';
 
 const PLAYER = { token: 't', email: 'player@example.com', role: 'PLAYER', userId: 4 };
 
-function renderTabBar({ route = '/leagues/3/calls', leagueId = 3, canManage = false, session = PLAYER, onToggleTheme = () => {} } = {}) {
+function renderTabBar({ route = '/leagues/3/calls', leagueId = 3, showSettings = false, session = PLAYER, onToggleTheme = () => {} } = {}) {
   return renderWithRouter(
-    <MobileTabBar leagueId={leagueId} leagueName="Tulane Trading Club" canManage={canManage} theme="dark" onToggleTheme={onToggleTheme} />,
+    <MobileTabBar leagueId={leagueId} leagueName="Tulane Trading Club" showSettings={showSettings} theme="dark" onToggleTheme={onToggleTheme} />,
     { route, session },
   );
 }
@@ -53,7 +53,7 @@ describe('MobileTabBar', () => {
   });
 
   it('lists Settings for someone who can manage the league', () => {
-    renderTabBar({ canManage: true });
+    renderTabBar({ showSettings: true });
     fireEvent.click(moreButton());
 
     const sheet = screen.getByRole('dialog', { name: 'More' });

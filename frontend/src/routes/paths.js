@@ -41,8 +41,7 @@ export const paths = {
 
   // Everything else
   allStocks: () => '/stocks',
-  // With a league id, the console opens on that league.
-  admin: (leagueId) => (leagueId == null ? '/admin' : `/admin?league=${segment(leagueId)}`),
+  admin: () => '/admin',
   resetPassword: (token) => (token ? `/reset-password?token=${segment(token)}` : '/reset-password'),
 };
 
