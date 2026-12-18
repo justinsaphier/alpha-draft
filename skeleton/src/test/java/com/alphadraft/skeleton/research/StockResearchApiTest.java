@@ -109,11 +109,18 @@ class StockResearchApiTest {
 
     @Test
     void statsCoverTheWholePoolInAFewQueriesAndAgreeWithEachStocksCard() throws Exception {
-        stats.invalidate();
         Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
-        statistics.clear();
-        List<StockStatsService.StatsRow> rows = stats.all();
-        assertTrue(statistics.getPrepareStatementCount() <= 4, statistics.getPrepareStatementCount() + " statements");
+        List<StockStatsService.StatsRow> rows = List.of();
+        long fewest = Long.MAX_VALUE;
+        // The counter covers every thread, and the live price book loads in the background. That can
+        // only add to a count, so the lowest of a few is this service's own.
+        for (int attempt = 0; attempt < 3; attempt++) {
+            stats.invalidate();
+            statistics.clear();
+            rows = stats.all();
+            fewest = Math.min(fewest, statistics.getPrepareStatementCount());
+        }
+        assertEquals(4, fewest);
         assertEquals(stocks.findAll().size(), rows.size());
 
         for (String ticker : List.of("AAPL", "BRK.B", "ZTS")) {

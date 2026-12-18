@@ -52,6 +52,10 @@ Price data comes from **Twelve Data** (`/quote`, free tier: 8 calls a minute, so
 - **Adjusted close.** The ingestion job should request split/dividend-adjusted closing prices where the API supports it, so a stock split mid-month doesn't read as a huge (and fake) price move.  
 - **API key handling.** Store the key in a `.env` file, gitignored — never commit it to the shared repo.
 
+## Company Descriptions
+
+The short description of each company comes from Wikipedia (CC BY-SA 4.0, credited on every card) and is stored in `skeleton/src/main/resources/stock-blurbs.json`, so the app never asks Wikipedia for anything while it runs. `python scripts/build_stock_blurbs.py` rebuilds the file; run it when companies join the index. An admin can rewrite one description with "Edit description" on the stock's page, which is kept in the `stock_blurb_overrides` table and wins over the file.
+
 ## Roles & Permissions
 
 | Role | Can do |
@@ -109,6 +113,9 @@ Optional settings (environment variables, or `.env`):
 | `JWT_EXPIRATION_MINUTES` | `43200` (30 days) | How long a sign-in lasts. The app swaps its token for a fresh one with `POST /auth/refresh` while it is open; changing or resetting a password signs out every older session. |
 | `TWELVE_DATA_API_KEY` | none | Closing prices. Without it the price refresh is skipped. |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | none | League emails and password resets. Without `MAIL_HOST` nothing is sent; the log records each recipient and subject. |
+| `FINNHUB_API_KEY` | none | Live prices, and the company headlines on stock pages and in the draft room. Without it the pages link to Yahoo Finance instead of showing headlines. |
+| `APP_NEWS_ENABLED` | `true` | Set to `false` to show no headlines even with a Finnhub key. |
+| `APP_NEWS_CALLS_PER_MINUTE` | `30` | The most Finnhub calls spent on headlines. The free plan allows 60 a minute in all, shared with live prices. |
 | `PRICE_CRON_TOKEN` | none | Turns on `/prices/scheduled` for the daily GitHub Actions refresh. |
 
 **What's implemented now:**
