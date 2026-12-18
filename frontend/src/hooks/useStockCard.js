@@ -34,7 +34,7 @@ function load(key, ticker, leagueId, token) {
   return request;
 }
 
-// Everything the stock card shows: { card, error, isLoading, reload }. card belongs to this ticker or
+// Everything the stock card shows: { card, error, errorStatus, isLoading, reload }. card belongs to this ticker or
 // is null, never the previous stock's. Headlines that were still on their way are added when they land.
 export default function useStockCard(ticker, leagueId, token) {
   const key = `${token}|${leagueId ?? ''}|${ticker}`;
@@ -60,7 +60,7 @@ export default function useStockCard(ticker, leagueId, token) {
           () => show({ card: { ...card, newsPending: false } }),
         );
       },
-      (err) => show({ card: remembered.get(key) ?? null, error: err.message }),
+      (err) => show({ card: remembered.get(key) ?? null, error: err.message, errorStatus: err.status }),
     );
     return () => {
       current = false;
@@ -74,5 +74,5 @@ export default function useStockCard(ticker, leagueId, token) {
 
   const mine = state.key === key;
   const card = (mine ? state.card : null) ?? remembered.get(key) ?? null;
-  return { card, error: mine && !card ? state.error : null, isLoading: !card && !(mine && state.error), reload };
+  return { card, error: mine && !card ? state.error : null, errorStatus: mine ? state.errorStatus : undefined, isLoading: !card && !(mine && state.error), reload };
 }

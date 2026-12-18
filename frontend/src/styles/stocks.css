@@ -289,3 +289,491 @@ a.owner-chip:hover {
     padding: 4px 0;
   }
 }
+
+/* Stock pool ------------------------------------------------------------------------------------ */
+
+.title-with-badge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.stock-list-controls--league {
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+}
+
+.manage-pool {
+  margin-bottom: 20px;
+}
+
+.manage-pool .admin-grid {
+  margin-top: 12px;
+}
+
+.pool-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stock-table-wrap {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow-x: auto;
+}
+
+.stock-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.stock-table th,
+.stock-table td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.stock-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.stock-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.stock-table tbody tr:not(.stock-table__extra):hover,
+.stock-table tr.is-open {
+  background: var(--surface-2);
+}
+
+.stock-table__name {
+  color: var(--text-h);
+  font-weight: 500;
+}
+
+.stock-table__sector {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.stock-table__owner {
+  max-width: 170px;
+}
+
+.stock-table__actions {
+  white-space: nowrap;
+}
+
+.stock-table td.stock-table__actions {
+  text-align: right;
+}
+
+.stock-table__actions > * + * {
+  margin-left: 4px;
+}
+
+.stock-table__extra > td {
+  padding: 16px;
+  background: var(--surface-2);
+}
+
+.stock-table__extra .stock-insight {
+  max-width: 640px;
+}
+
+.sort-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.sort-heading:hover,
+th[aria-sort] .sort-heading {
+  color: var(--text-h);
+}
+
+/* Room for the arrow is always there, so sorting never moves the columns. */
+.sort-heading__arrow {
+  width: 0.8em;
+  font-size: 0.6rem;
+}
+
+.preview-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--muted);
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.preview-toggle:hover {
+  background: var(--surface-3);
+  color: var(--text-h);
+}
+
+.preview-toggle svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  transition: transform 0.15s;
+}
+
+.preview-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.pager__where {
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 1100px) {
+  .stock-table .stock-table__sector,
+  .stock-table th:nth-child(3) {
+    display: none;
+  }
+}
+
+/* On a phone each stock is a small card: ticker, price and buttons, then name, month and owner. */
+@media (max-width: 720px) {
+  .stock-list-controls--league {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .stock-list-controls--league > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  .stock-table-wrap {
+    overflow-x: visible;
+  }
+
+  .stock-table,
+  .stock-table tbody {
+    display: block;
+  }
+
+  /* The "Sort by" list does the headings' job here. */
+  .stock-table thead {
+    display: none;
+  }
+
+  .stock-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 2px 12px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .stock-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .stock-table tbody tr.stock-table__extra {
+    display: block;
+    padding: 0;
+  }
+
+  .stock-table__extra > td {
+    display: block;
+  }
+
+  .stock-table tr:not(.stock-table__extra) > * {
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .stock-table__ticker {
+    grid-area: 1 / 1;
+  }
+
+  .stock-table__name {
+    grid-area: 2 / 1;
+    overflow: hidden;
+    font-size: 0.88rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .stock-table__price {
+    grid-area: 1 / 2;
+  }
+
+  .stock-table__return {
+    grid-area: 2 / 2;
+  }
+
+  .stock-table__return::before {
+    content: attr(data-label) ' ';
+    color: var(--muted);
+  }
+
+  .stock-table .stock-table__extra-return {
+    display: none;
+  }
+
+  .stock-table__owner {
+    grid-area: 3 / 1 / 4 / 3;
+    max-width: none;
+    margin-top: 4px;
+  }
+
+  .stock-table__actions {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    grid-area: 1 / 3 / 4 / 4;
+    gap: 4px;
+  }
+
+  .stock-table__actions > * + * {
+    margin-left: 0;
+  }
+
+  .preview-toggle {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* Stock page ------------------------------------------------------------------------------------ */
+
+.stock-page__back {
+  display: inline-block;
+  margin-bottom: 12px;
+}
+
+.stock-page__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 28px;
+  margin-bottom: 20px;
+}
+
+.stock-page__who {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.stock-page__name {
+  overflow-wrap: anywhere;
+}
+
+.stock-page__quote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+
+.stock-page__price {
+  color: var(--text-h);
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.stock-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.stock-page__main,
+.stock-page__side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.stock-page .panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+@media (max-width: 960px) {
+  .stock-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.range-buttons {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.range-buttons button {
+  min-width: 40px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.range-buttons button:hover {
+  color: var(--text-h);
+}
+
+.range-buttons button[aria-pressed='true'] {
+  border-color: var(--border-strong);
+  background: var(--surface-3);
+  color: var(--text-h);
+}
+
+@media (max-width: 720px) {
+  .range-buttons {
+    width: 100%;
+  }
+
+  .range-buttons button {
+    flex: 1;
+    min-height: 44px;
+  }
+}
+
+.price-chart__readout {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.price-chart__readout strong {
+  color: var(--text-h);
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  color: var(--text-h);
+  text-align: right;
+}
+
+.facts:empty {
+  display: none;
+}
+
+.month-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.month-table th,
+.month-table td {
+  padding: 9px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.month-table .num {
+  text-align: right;
+}
+
+.month-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.month-table__live {
+  margin-left: 8px;
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.month-table__call {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  max-width: 100%;
+}
+
+.month-table .owner-chip {
+  max-width: 160px;
+}
+
+@media (max-width: 480px) {
+  .month-table .owner-chip {
+    max-width: 104px;
+  }
+
+  .month-table th,
+  .month-table td {
+    padding: 9px 4px;
+  }
+}
+
+.blurb-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.blurb-editor textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preview-toggle svg {
+    transition: none;
+  }
+}
