@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import StockListControls from './StockListControls.jsx';
 import {
+  AVAILABILITY_STRATEGIES,
   DEFAULT_FILTER,
   DEFAULT_SORT,
   FILTER_STRATEGIES,
@@ -15,7 +16,9 @@ function renderControls(overrides = {}) {
     filterKey: DEFAULT_FILTER,
     onQueryChange: vi.fn(),
     onSortChange: vi.fn(),
+    availability: 'all',
     onFilterChange: vi.fn(),
+    onAvailabilityChange: vi.fn(),
     ...overrides,
   };
   render(<StockListControls {...props} />);
@@ -61,4 +64,18 @@ test('reports what is typed in the search box', () => {
   fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'apple' } });
 
   expect(props.onQueryChange).toHaveBeenCalledWith('apple');
+});
+
+test('offers owned and available only where stocks have owners', () => {
+  const props = renderControls();
+  const show = screen.getByLabelText('Show');
+  expect(show.options).toHaveLength(Object.keys(AVAILABILITY_STRATEGIES).length);
+  fireEvent.change(show, { target: { value: 'available' } });
+  expect(props.onAvailabilityChange).toHaveBeenCalledWith('available');
+});
+
+test('outside a league there is nothing about owners', () => {
+  renderControls({ availability: null });
+  expect(screen.queryByLabelText('Show')).not.toBeInTheDocument();
+  expect(screen.queryByRole('option', { name: 'Owner' })).not.toBeInTheDocument();
 });

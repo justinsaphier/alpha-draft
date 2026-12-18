@@ -45,6 +45,9 @@ class AdminLeagueAccessTest {
     @MockitoBean
     private LeagueDeletionService deletion;
 
+    @MockitoBean
+    private LeagueNotifications notifications;
+
     private String bearer(Role role) {
         return "Bearer " + tokenService.issue(new User(role.name().toLowerCase() + "@example.com", "hash", role));
     }

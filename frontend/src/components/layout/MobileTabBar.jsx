@@ -1,10 +1,12 @@
 import { useCallback, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useAuth } from '../../auth/useAuth.js';
+import usePendingTrades from '../../hooks/usePendingTrades.js';
 import { TAB_BAR_SECTIONS, leagueSectionOf, leagueSections, prefetch } from '../../routes/leagueSections.js';
 import * as pages from '../../routes/lazyPages.js';
 import { leagueIdFromPath, paths } from '../../routes/paths.js';
 import { useSignOut } from '../../routes/useSignOut.js';
+import CountBadge from './CountBadge.jsx';
 import Icon from './Icon.jsx';
 import Sheet from './Sheet.jsx';
 
@@ -16,21 +18,22 @@ const GLOBAL_TABS = [
   { id: 'profile', label: 'Profile', icon: 'user', to: paths.profile(), page: pages.ProfilePage },
 ];
 
-const ICONS = { home: 'home', calls: 'calls', standings: 'standings', draft: 'draft', stocks: 'stocks', compare: 'compare', settings: 'settings' };
+const ICONS = { home: 'home', calls: 'calls', standings: 'standings', draft: 'draft', stocks: 'stocks', trades: 'trades', compare: 'compare', settings: 'settings' };
 
 // The phone's bottom tab bar: Home, Calls, Standings and Draft for the league you are in (or last
 // opened), and More, a sheet with everything else. CSS shows it only on narrow screens.
-function MobileTabBar({ leagueId, leagueName, canManage, theme, onToggleTheme }) {
+function MobileTabBar({ leagueId, leagueName, showSettings, theme, onToggleTheme }) {
   const { pathname, key } = useLocation();
   const { isAdmin } = useAuth();
   const signOut = useSignOut();
+  const pendingTrades = usePendingTrades(leagueId);
   const moreButton = useRef(null);
   // The page the sheet was opened on; following a link from it closes it by itself.
   const [openOn, setOpenOn] = useState(null);
   const moreOpen = openOn !== null && openOn === key;
   const closeMore = useCallback(() => setOpenOn(null), []);
 
-  const sections = leagueId == null ? [] : leagueSections(canManage);
+  const sections = leagueId == null ? [] : leagueSections(showSettings);
   const inThisLeague = leagueIdFromPath(pathname) === leagueId;
   const activeSection = inThisLeague ? leagueSectionOf(pathname) : null;
   const tabs =
@@ -75,6 +78,7 @@ function MobileTabBar({ leagueId, leagueName, canManage, theme, onToggleTheme })
             >
               <Icon name="more" size={22} />
               <span className="tabbar__label">More</span>
+              <CountBadge count={pendingTrades} label="trade offers to answer" />
             </button>
           </li>
         </ul>
@@ -90,6 +94,7 @@ function MobileTabBar({ leagueId, leagueName, canManage, theme, onToggleTheme })
                   to={section.to(leagueId)}
                   icon={ICONS[section.id]}
                   label={section.label}
+                  count={section.id === 'trades' ? pendingTrades : 0}
                   current={activeSection === section.id}
                 />
               ))}
@@ -130,11 +135,12 @@ function SheetGroup({ title, children }) {
   );
 }
 
-function SheetLink({ to, icon, label, current }) {
+function SheetLink({ to, icon, label, current, count = 0 }) {
   return (
     <li>
       <Link className={`sheet__item${current ? ' is-current' : ''}`} to={to} aria-current={current ? 'page' : undefined}>
         <Icon name={icon} /> {label}
+        <CountBadge count={count} label="offers to answer" />
       </Link>
     </li>
   );

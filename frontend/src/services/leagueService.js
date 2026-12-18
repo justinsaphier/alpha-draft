@@ -2,7 +2,7 @@ import { call } from './api.js';
 
 // Every league call names the league it is about.
 const league = (id) => `/leagues/${id}`;
-const admin = (id) => `/admin/leagues/${id}`;
+const manage = (id) => `/leagues/${id}/manage`;
 
 export const listLeagues = (token) => call('/leagues', { token });
 export const getLeague = (leagueId, token) => call(league(leagueId), { token });
@@ -22,22 +22,29 @@ export const submitCalls = (leagueId, month, token) =>
 export const getTeamCalls = (leagueId, teamId, month, token) =>
   call(`${league(leagueId)}/teams/${teamId}/calls/${month}`, { token });
 
-export const createLeague = (settings, token) => call('/admin/leagues', { method: 'POST', token, body: settings });
-export const getAdminLeague = (leagueId, token) => call(admin(leagueId), { token });
+// Running a league, for its commissioner or the site admin. The backend checks who is asking.
+export const getManageView = (leagueId, token) => call(manage(leagueId), { token });
 export const updateLeagueSettings = (leagueId, settings, token) =>
-  call(`${admin(leagueId)}/settings`, { method: 'PUT', token, body: settings });
+  call(`${manage(leagueId)}/settings`, { method: 'PUT', token, body: settings });
 export const setSeasonLength = (leagueId, months, token) =>
-  call(`${admin(leagueId)}/season-length`, { method: 'PUT', token, body: { months } });
+  call(`${manage(leagueId)}/season-length`, { method: 'PUT', token, body: { months } });
 export const setFirstMonth = (leagueId, firstMonth, token) =>
-  call(`${admin(leagueId)}/first-month`, { method: 'PUT', token, body: { firstMonth } });
-export const acceptTeam = (leagueId, id, token) => call(`${admin(leagueId)}/teams/${id}/accept`, { method: 'POST', token });
-export const rejectTeam = (leagueId, id, token) => call(`${admin(leagueId)}/teams/${id}/reject`, { method: 'POST', token });
-export const startDraftNow = (leagueId, token) => call(`${admin(leagueId)}/draft/start`, { method: 'POST', token });
-export const startSeason = (leagueId, token) => call(`${admin(leagueId)}/season/start`, { method: 'POST', token });
-export const finalizeMonth = (leagueId, token) => call(`${admin(leagueId)}/months/finalize`, { method: 'POST', token });
+  call(`${manage(leagueId)}/first-month`, { method: 'PUT', token, body: { firstMonth } });
+export const acceptTeam = (leagueId, teamId, token) =>
+  call(`${manage(leagueId)}/teams/${teamId}/accept`, { method: 'POST', token });
+export const rejectTeam = (leagueId, teamId, token) =>
+  call(`${manage(leagueId)}/teams/${teamId}/reject`, { method: 'POST', token });
+export const removeTeam = (leagueId, teamId, token) =>
+  call(`${manage(leagueId)}/teams/${teamId}`, { method: 'DELETE', token });
+export const makeNewInvite = (leagueId, token) => call(`${manage(leagueId)}/invite`, { method: 'POST', token });
+export const transferCommissioner = (leagueId, teamId, token) =>
+  call(`${manage(leagueId)}/commissioner`, { method: 'POST', token, body: { teamId } });
+export const startDraftNow = (leagueId, token) => call(`${manage(leagueId)}/draft/start`, { method: 'POST', token });
+export const startSeason = (leagueId, token) => call(`${manage(leagueId)}/season/start`, { method: 'POST', token });
+export const finalizeMonth = (leagueId, token) => call(`${manage(leagueId)}/months/finalize`, { method: 'POST', token });
 export const setClosePrice = (leagueId, ticker, month, close, token) =>
-  call(`${admin(leagueId)}/snapshots/${ticker}/${month}`, { method: 'PUT', token, body: { close } });
+  call(`${manage(leagueId)}/snapshots/${encodeURIComponent(ticker)}/${month}`, { method: 'PUT', token, body: { close } });
 export const clearClosePrice = (leagueId, ticker, month, token) =>
-  call(`${admin(leagueId)}/snapshots/${ticker}/${month}`, { method: 'DELETE', token });
+  call(`${manage(leagueId)}/snapshots/${encodeURIComponent(ticker)}/${month}`, { method: 'DELETE', token });
 export const deleteLeague = (leagueId, confirmName, token) =>
-  call(`${admin(leagueId)}/delete`, { method: 'POST', token, body: { confirmName } });
+  call(`${manage(leagueId)}/delete`, { method: 'POST', token, body: { confirmName } });

@@ -1,5 +1,7 @@
 package com.alphadraft.skeleton.auth;
 
+import com.alphadraft.skeleton.model.User;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -21,14 +23,19 @@ public class AuthController {
     public record ResetPasswordRequest(String token, String password) {
     }
 
+    public record ResetLinkRequest(String token) {
+    }
+
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final AuthService authService;
     private final PasswordService passwordService;
+    private final PasswordResetRequests resetRequests;
 
-    public AuthController(AuthService authService, PasswordService passwordService) {
+    public AuthController(AuthService authService, PasswordService passwordService, PasswordResetRequests resetRequests) {
         this.authService = authService;
         this.passwordService = passwordService;
+        this.resetRequests = resetRequests;
     }
 
     @PostMapping("/signup")
@@ -51,18 +58,45 @@ public class AuthController {
         return ResponseEntity.ok(authService.refresh(token));
     }
 
-    // Always 202, whether or not the email has an account.
+    // Always 202 with the same words, whether or not the email has an account and even when too many
+    // links were asked for (see PasswordResetRequests).
     @PostMapping("/forgot-password")
-    public ResponseEntity<Map<String, String>> forgotPassword(@RequestBody ForgotPasswordRequest request) {
-        passwordService.requestReset(request == null ? null : request.email());
+    public ResponseEntity<Map<String, String>> forgotPassword(@RequestBody ForgotPasswordRequest body,
+                                                              HttpServletRequest request) {
+        resetRequests.request(body == null ? null : body.email(), clientAddress(request));
         return ResponseEntity.accepted().body(Map.of("message",
-                "If that email has an account, a reset link is on its way. It works for 30 minutes."));
+                "If that email has an account, a reset link is on its way. It works for one hour."));
     }
 
+    // Whether a reset link still works, and whose it is: { email }. A POST, so the token stays out of
+    // server logs. 400 for a used, expired or unknown link, as for the reset itself.
+    @PostMapping("/reset-password/check")
+    public ResponseEntity<Map<String, String>> checkResetLink(@RequestBody ResetLinkRequest request) {
+        User user = passwordService.accountFor(request == null ? null : request.token());
+        return ResponseEntity.ok(Map.of("email", user.getEmail()));
+    }
+
+    // Sets the new password and answers like a sign-in, so the player goes straight into the app.
     @PostMapping("/reset-password")
-    public ResponseEntity<Void> resetPassword(@RequestBody ResetPasswordRequest request) {
-        passwordService.resetPassword(request == null ? null : request.token(), request == null ? null : request.password());
-        return ResponseEntity.noContent().build();
+    public ResponseEntity<AuthResponse> resetPassword(@RequestBody ResetPasswordRequest request) {
+        User user = passwordService.resetPassword(request == null ? null : request.token(),
+                request == null ? null : request.password());
+        return ResponseEntity.ok(authService.respond(user));
+    }
+
+    // The visitor's own address. Behind Render (and its Cloudflare edge) the connection itself comes from
+    // a proxy, which passes the address on in a header. A visitor could fake the second header, so the
+    // per-email limit is the one that counts; this one only slows down casual abuse.
+    private static String clientAddress(HttpServletRequest request) {
+        String edge = request.getHeader("CF-Connecting-IP");
+        if (edge != null && !edge.isBlank()) {
+            return edge.trim();
+        }
+        String forwarded = request.getHeader("X-Forwarded-For");
+        if (forwarded != null && !forwarded.isBlank()) {
+            return forwarded.split(",")[0].trim();
+        }
+        return String.valueOf(request.getRemoteAddr());
     }
 
     @ExceptionHandler(InvalidResetTokenException.class)

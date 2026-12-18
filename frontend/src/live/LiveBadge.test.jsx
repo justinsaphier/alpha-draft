@@ -24,6 +24,14 @@ test('LIVE only while connected in regular hours', () => {
   );
 });
 
+test('no badge in regular hours while no price is on the page', () => {
+  expect(badgeState({ connected: false, source: null, session: null, transport: 'off' }, WEEKDAY_MORNING)).toBeNull();
+  expect(badgeState({ connected: false, source: 'finnhub', session: 'REGULAR', transport: 'off' })).toBeNull();
+  // A feed that is trying to connect, or a site without one, still says so.
+  expect(badgeState({ connected: false, source: 'finnhub', session: 'REGULAR', transport: 'connecting' }).label).toBe('DELAYED');
+  expect(badgeState({ connected: false, source: 'none', session: 'REGULAR', transport: 'off' }).label).toBe('DELAYED');
+});
+
 test('outside regular hours the badge names the session', () => {
   expect(badgeState({ connected: true, source: 'finnhub', session: 'PRE' }).label).toBe('PRE-MARKET');
   expect(badgeState({ connected: true, source: 'finnhub', session: 'POST' }).label).toBe('AFTER HOURS');

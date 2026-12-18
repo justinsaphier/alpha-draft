@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getLatestPrices, getRefreshStatus, startPriceRefresh } from '../services/stockService.js';
+import { getStockStats } from '../services/stockResearchService.js';
+import { getRefreshStatus, startPriceRefresh } from '../services/stockService.js';
 
 const POLL_MS = 4000;
 
@@ -14,11 +15,11 @@ function refreshStartMessage(err) {
   return `Could not start the price update: ${err?.message ?? 'unknown error'}`;
 }
 
-// Closing prices for the stock pool, keyed by stock id, plus the status of the admin's refresh.
+// Closing prices and returns for the stock pool, keyed by stock id, plus the status of the admin's refresh.
 // While a refresh runs, the status is polled every few seconds; when it finishes, the prices are
 // reloaded so the list updates without a page refresh.
 function usePrices(token, isAdmin, onUnauthorized) {
-  const [pricesByStockId, setPricesByStockId] = useState({});
+  const [statsByStockId, setStatsByStockId] = useState({});
   const [status, setStatus] = useState(null);
   const [refreshError, setRefreshError] = useState(null);
 
@@ -35,9 +36,9 @@ function usePrices(token, isAdmin, onUnauthorized) {
 
   const loadPrices = useCallback(async () => {
     try {
-      const list = await getLatestPrices(token);
+      const list = await getStockStats(token);
       if (Array.isArray(list)) {
-        setPricesByStockId(Object.fromEntries(list.map((price) => [price.stockId, price])));
+        setStatsByStockId(Object.fromEntries(list.map((row) => [row.stockId, row])));
       }
     } catch (err) {
       handleError(err);
@@ -95,7 +96,7 @@ function usePrices(token, isAdmin, onUnauthorized) {
     }
   }
 
-  return { pricesByStockId, status, refreshError, startRefresh };
+  return { statsByStockId, status, refreshError, startRefresh };
 }
 
 export default usePrices;

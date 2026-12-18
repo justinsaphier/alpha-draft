@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AuthProvider } from '../../auth/AuthContext.jsx';
 import * as stockService from '../../services/stockService.js';
+import { renderWithRouter } from '../../test/renderWithRouter.jsx';
 import AuthPanel from './AuthPanel.jsx';
 
 vi.mock('../../services/stockService.js', () => ({
@@ -10,11 +10,7 @@ vi.mock('../../services/stockService.js', () => ({
 }));
 
 function renderPanel() {
-  return render(
-    <AuthProvider>
-      <AuthPanel />
-    </AuthProvider>,
-  );
+  return renderWithRouter(<AuthPanel />);
 }
 
 describe('AuthPanel', () => {

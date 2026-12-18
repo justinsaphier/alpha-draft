@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as accountService from '../../services/accountService.js';
 import ForgotPasswordForm from './ForgotPasswordForm.jsx';
 import ResetPasswordForm from './ResetPasswordForm.jsx';
 
 vi.mock('../../services/accountService.js', () => ({
+  checkResetLink: vi.fn(),
   requestPasswordReset: vi.fn(),
   resetPassword: vi.fn(),
 }));
@@ -30,6 +31,22 @@ describe('ForgotPasswordForm', () => {
     expect(accountService.requestPasswordReset).toHaveBeenCalledWith('me@example.com');
   });
 
+  it('offers another link after a minute', async () => {
+    vi.useFakeTimers();
+    try {
+      accountService.requestPasswordReset.mockResolvedValue({});
+      render(<ForgotPasswordForm />);
+      fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'me@example.com' } });
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Email me a reset link' })));
+      expect(screen.getByRole('button', { name: 'Resend in 60 s' })).toBeDisabled();
+      for (let i = 0; i < 60; i += 1) await act(async () => vi.advanceTimersByTime(1000));
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Resend the link' })));
+      expect(accountService.requestPasswordReset).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('goes back to sign in', () => {
     const onBack = vi.fn();
     render(<ForgotPasswordForm onBack={onBack} />);
@@ -39,7 +56,10 @@ describe('ForgotPasswordForm', () => {
 });
 
 describe('ResetPasswordForm', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    accountService.checkResetLink.mockResolvedValue({ email: 'me@example.com' });
+  });
 
   function fill(password, confirm) {
     fireEvent.change(screen.getByLabelText('New password'), { target: { value: password } });
@@ -56,25 +76,40 @@ describe('ResetPasswordForm', () => {
     expect(accountService.resetPassword).not.toHaveBeenCalled();
   });
 
-  it('sets the new password with the link token', async () => {
-    accountService.resetPassword.mockResolvedValue(null);
+  it('sets the new password with the link token and hands back the session', async () => {
+    const session = { token: 'new', email: 'me@example.com', role: 'PLAYER', userId: 4 };
+    accountService.resetPassword.mockResolvedValue(session);
     const onDone = vi.fn();
     render(<ResetPasswordForm resetToken="tok" onDone={onDone} />);
+    expect(await screen.findByText(/For me@example.com/)).toBeInTheDocument();
 
     fill('long enough', 'long enough');
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Your password has been changed');
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith(session));
     expect(accountService.resetPassword).toHaveBeenCalledWith('tok', 'long enough');
-    fireEvent.click(screen.getByRole('button', { name: 'Go to sign in' }));
-    expect(onDone).toHaveBeenCalled();
   });
 
-  it('shows the backend message for an expired link', async () => {
-    accountService.resetPassword.mockRejectedValue(new Error('This reset link is invalid or has expired. Ask for a new one.'));
-    render(<ResetPasswordForm resetToken="old" onDone={() => {}} />);
+  it('says so when the link is used or expired, before or after typing', async () => {
+    const expired = Object.assign(new Error('expired'), { status: 400 });
+    accountService.checkResetLink.mockRejectedValue(expired);
+    const onBadLink = vi.fn();
+    const { unmount } = render(<ResetPasswordForm resetToken="old" onDone={() => {}} onBadLink={onBadLink} />);
+    await waitFor(() => expect(onBadLink).toHaveBeenCalledTimes(1));
+    unmount();
 
+    accountService.checkResetLink.mockResolvedValue({ email: 'me@example.com' });
+    accountService.resetPassword.mockRejectedValue(expired);
+    render(<ResetPasswordForm resetToken="old" onDone={() => {}} onBadLink={onBadLink} />);
     fill('long enough', 'long enough');
+    await waitFor(() => expect(onBadLink).toHaveBeenCalledTimes(2));
+  });
 
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('expired'));
+  it('still works when the check cannot reach the server', async () => {
+    accountService.checkResetLink.mockRejectedValue(Object.assign(new Error('offline'), { status: 0 }));
+    const onBadLink = vi.fn();
+    render(<ResetPasswordForm resetToken="tok" onDone={() => {}} onBadLink={onBadLink} />);
+    await act(async () => {});
+    expect(onBadLink).not.toHaveBeenCalled();
+    expect(screen.getByRole('form', { name: 'Set a new password' })).toBeInTheDocument();
   });
 });

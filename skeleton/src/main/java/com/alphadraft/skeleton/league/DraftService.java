@@ -16,7 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 // The snake draft for one league: start it, let bots pick on their turn, take a player's pick when it is their turn,
-// and pick for a player whose timer runs out. Each round a team picks one stock from that round's
+// and pick for a player whose timer runs out or who has autodraft on. A pick made for a player comes
+// from their queue (DraftQueueService) when it can. Each round a team picks one stock from that round's
 // sector group, and no ticker can be picked twice.
 @Service
 public class DraftService {
@@ -25,16 +26,21 @@ public class DraftService {
     private final TeamRepository teams;
     private final DraftPickRepository picks;
     private final StockRepository stocks;
+    private final DraftQueueService queues;
+    private final AutodraftTeamRepository autodraft;
     private final LeagueNotifications notifications;
     private final Clock clock;
     private final Random random;
 
     public DraftService(LeagueService league, TeamRepository teams, DraftPickRepository picks,
-                        StockRepository stocks, LeagueNotifications notifications, Clock clock, Random random) {
+                        StockRepository stocks, DraftQueueService queues, AutodraftTeamRepository autodraft,
+                        LeagueNotifications notifications, Clock clock, Random random) {
         this.league = league;
         this.teams = teams;
         this.picks = picks;
         this.stocks = stocks;
+        this.queues = queues;
+        this.autodraft = autodraft;
         this.notifications = notifications;
         this.clock = clock;
         this.random = random;
@@ -44,9 +50,11 @@ public class DraftService {
         return picks.findByLeagueIdOrderByOverallAsc(leagueId);
     }
 
+    // Everything that changes a draft locks its league first, so a player cannot join while the draft
+    // starts, the draft cannot start twice, and a pick cannot cross with the timer running out.
     @Transactional
     public void startDraft(int leagueId) {
-        League current = league.league(leagueId);
+        League current = league.leagueForUpdate(leagueId);
         LeagueService.requireStatus(current, LeagueStatus.REGISTRATION,
                 "The draft has already started, or the league is not open.");
         List<Team> accepted = teams.findByLeagueIdAndStatusIn(leagueId, List.of(TeamStatus.ACCEPTED));
@@ -79,7 +87,7 @@ public class DraftService {
 
     @Transactional
     public void pick(int leagueId, String email, String ticker) {
-        League current = league.league(leagueId);
+        League current = league.leagueForUpdate(leagueId);
         if (current.getStatus() != LeagueStatus.DRAFTING) {
             throw new LeagueException(HttpStatus.CONFLICT, "The draft is not running.");
         }
@@ -98,8 +106,7 @@ public class DraftService {
         if (takenStockIds(leagueId).contains(stock.getId())) {
             throw new LeagueException(HttpStatus.CONFLICT, stock.getTicker() + " is already drafted.");
         }
-        turn.make(stock.getId(), stock.getTicker(), clock.instant());
-        picks.save(turn);
+        record(turn, stock, stocks.findAll());
         league.log(leagueId, "PICK", team.getName() + " drafted " + stock.getTicker() + " in round " + turn.getRound());
         advanceBots(leagueId);
     }
@@ -107,7 +114,10 @@ public class DraftService {
     // Called on a schedule: if a player's timer has run out, pick for them and carry on.
     @Transactional
     public boolean autoPickExpired(int leagueId) {
-        League current = league.league(leagueId);
+        if (league.league(leagueId).getStatus() != LeagueStatus.DRAFTING) {
+            return false;
+        }
+        League current = league.leagueForUpdate(leagueId);
         if (current.getStatus() != LeagueStatus.DRAFTING) {
             return false;
         }
@@ -116,15 +126,40 @@ public class DraftService {
             return false;
         }
         Team team = teams.findById(turn.get().getTeamId()).orElseThrow();
-        Stock choice = choose(turn.get());
-        league.log(leagueId, "PICK", "Timer ran out: " + choice.getTicker() + " drafted for " + team.getName()
-                + " in round " + turn.get().getRound());
-        notifications.autoPicked(current.getName(), team, choice.getTicker());
+        Choice choice = choose(turn.get(), team);
+        league.log(leagueId, "PICK", "Timer ran out: " + choice.ticker() + " drafted for " + team.getName()
+                + " in round " + turn.get().getRound() + (choice.queued() ? " (queue)" : ""));
+        notifications.autoPicked(current.getName(), team, choice.ticker());
         advanceBots(leagueId);
         return true;
     }
 
-    // Bots pick until it is a player's turn or the draft is over.
+    // Autodraft makes a player's picks the moment they come on the clock, starting with the one they are
+    // on now. It can be set before the draft too, by a player who cannot be there. Returns the setting.
+    @Transactional
+    public boolean setAutodraft(int leagueId, String email, boolean enabled) {
+        League current = league.leagueForUpdate(leagueId);
+        Team team = queues.member(leagueId, email);
+        DraftQueueService.requireDraftAhead(current);
+        if (enabled == autodraft.existsById(team.getId())) {
+            return enabled;
+        }
+        if (!enabled) {
+            autodraft.deleteById(team.getId());
+            return false;
+        }
+        autodraft.save(new AutodraftTeam(team.getId(), leagueId));
+        if (current.getStatus() == LeagueStatus.DRAFTING) {
+            advanceBots(leagueId);
+        }
+        return true;
+    }
+
+    public boolean isAutodrafting(Team team) {
+        return autodraft.existsById(team.getId());
+    }
+
+    // Bots, and players with autodraft on, pick until someone has to choose or the draft is over.
     @Transactional
     public void advanceBots(int leagueId) {
         while (true) {
@@ -134,12 +169,13 @@ public class DraftService {
                 return;
             }
             Team team = teams.findById(next.get().getTeamId()).orElseThrow();
-            if (!team.isBot()) {
+            if (!team.isBot() && !isAutodrafting(team)) {
                 startClock(next.get(), team);
                 return;
             }
-            Stock choice = choose(next.get());
-            league.log(leagueId, "PICK", team.getName() + " (bot) drafted " + choice.getTicker() + " in round " + next.get().getRound());
+            Choice choice = choose(next.get(), team);
+            league.log(leagueId, "PICK", team.getName() + (team.isBot() ? " (bot)" : "") + " drafted " + choice.ticker()
+                    + " in round " + next.get().getRound() + (team.isBot() ? "" : " (autodraft)"));
         }
     }
 
@@ -150,24 +186,36 @@ public class DraftService {
             int seconds = current.getPickSeconds();
             pick.setDeadline(clock.instant().plusSeconds(seconds));
             picks.save(pick);
-            notifications.yourPick(current.getName(), team, RosterSpots.labelFor(pick.getSpotId()), seconds);
+            notifications.yourPick(current.getName(), team, RosterSpots.labelFor(pick.getSpotId()), seconds, pick.getId());
         }
     }
 
-    // Picks a random stock that fits the pick's spot and is still free, then records it.
-    private Stock choose(DraftPick pick) {
+    // What was picked for a team, and whether it came from the player's queue.
+    private record Choice(String ticker, boolean queued) {
+    }
+
+    // Picks the first queued stock that fits the pick's spot and is still free, or a random one when there
+    // is none, then records it.
+    private Choice choose(DraftPick pick, Team team) {
         Set<Integer> taken = takenStockIds(pick.getLeagueId());
-        List<Stock> eligible = stocks.findAll().stream()
+        List<Stock> pool = stocks.findAll();
+        List<Stock> eligible = pool.stream()
                 .filter(s -> RosterSpots.spotForSector(s.getSector()) == pick.getSpotId())
                 .filter(s -> !taken.contains(s.getId()))
                 .toList();
         if (eligible.isEmpty()) {
             throw new IllegalStateException("No stock is left for spot " + pick.getSpotId());
         }
-        Stock choice = eligible.get(random.nextInt(eligible.size()));
-        pick.make(choice.getId(), choice.getTicker(), clock.instant());
+        Optional<Stock> favourite = team.isBot() ? Optional.empty() : queues.favourite(team.getId(), eligible);
+        Stock choice = favourite.orElseGet(() -> eligible.get(random.nextInt(eligible.size())));
+        record(pick, choice, pool);
+        return new Choice(choice.getTicker(), favourite.isPresent());
+    }
+
+    private void record(DraftPick pick, Stock stock, List<Stock> pool) {
+        pick.make(stock.getId(), stock.getTicker(), clock.instant());
         picks.save(pick);
-        return choice;
+        queues.picked(pick, pool);
     }
 
     private void completeDraft(int leagueId) {

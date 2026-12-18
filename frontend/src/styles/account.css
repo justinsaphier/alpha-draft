@@ -1,0 +1,633 @@
+/* Accounts: the sign-up, sign-in and password forms, the profile, the trophy room and How to play. */
+
+/* Forms ---------------------------------------------------------------------------------------- */
+
+.account-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.account-form > .text-link {
+  align-self: center;
+  padding: 4px 8px;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.account-form > .text-link:hover {
+  color: var(--accent);
+}
+
+.account-form > .button {
+  padding-block: 11px;
+}
+
+.account-form__note {
+  text-align: center;
+}
+
+.account-form__title {
+  margin-bottom: 6px;
+  font-size: 1.1rem;
+}
+
+.account-form strong {
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+}
+
+.account-title {
+  font-size: 1.35rem;
+  text-transform: none;
+  letter-spacing: -0.01em;
+  margin-bottom: 8px;
+}
+
+.account-lead {
+  margin-bottom: 16px;
+  color: var(--muted);
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.form-field label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.form-field input {
+  width: 100%;
+}
+
+.password-box {
+  position: relative;
+  display: flex;
+}
+
+.password-box input[type] {
+  padding-right: 64px;
+}
+
+.password-box__toggle {
+  position: absolute;
+  inset: 1px 1px 1px auto;
+  min-width: 56px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.password-box__toggle:hover {
+  color: var(--accent);
+}
+
+.strength {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.strength__bar {
+  flex: 0 0 72px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.strength__bar span {
+  display: block;
+  width: 12%;
+  height: 100%;
+  background: var(--danger);
+  transition: width 0.2s;
+}
+
+.strength--1 .strength__bar span {
+  width: 35%;
+  background: var(--gold);
+}
+
+.strength--2 .strength__bar span {
+  width: 68%;
+  background: var(--positive);
+}
+
+.strength--3 .strength__bar span {
+  width: 100%;
+  background: var(--positive);
+}
+
+/* "I want to join / start a league" */
+
+.intent {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.intent legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.intent__choice {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  cursor: pointer;
+}
+
+.intent__choice:hover {
+  border-color: var(--border-strong);
+}
+
+.intent__choice.is-on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.intent__choice:has(:focus-visible) {
+  box-shadow: var(--focus);
+}
+
+.intent__choice input {
+  flex-shrink: 0;
+  margin: 3px 0 0;
+  accent-color: var(--accent);
+  box-shadow: none;
+}
+
+.intent__title {
+  display: block;
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.intent__text {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.landing__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.landing__actions .button {
+  padding: 11px 18px;
+}
+
+/* Beside the pitch the sign-in card is already in view; stacked under it, players need a way down. */
+@media (min-width: 901px) {
+  .landing__actions .landing__signin {
+    display: none;
+  }
+}
+
+/* Profile -------------------------------------------------------------------------------------- */
+
+.player-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid var(--avatar, var(--border-strong));
+  background: color-mix(in srgb, var(--avatar, var(--surface-3)) 18%, var(--surface));
+  color: var(--text-h);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.player-avatar--large {
+  width: 72px;
+  height: 72px;
+  font-size: 1.6rem;
+}
+
+.profile-head {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+}
+
+.profile-head h1 {
+  overflow-wrap: anywhere;
+}
+
+.career {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.career > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.career dt {
+  order: 0;
+}
+
+.career dd {
+  margin: 0;
+}
+
+.profile .bio {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.trophy-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trophy-shelf li {
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--gold) 8%, var(--surface-2));
+  overflow-wrap: anywhere;
+}
+
+.trophy-shelf .icon {
+  flex-shrink: 0;
+  color: var(--gold);
+}
+
+.trophy-shelf p + p {
+  margin-top: 2px;
+}
+
+.switches {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.switches li + li {
+  border-top: 1px solid var(--border);
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  padding: 10px 0;
+  cursor: pointer;
+}
+
+.switch__label {
+  display: block;
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.switch input {
+  appearance: none;
+  flex-shrink: 0;
+  position: relative;
+  width: 40px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--muted);
+  border-radius: 11px;
+  background: var(--surface-3);
+  cursor: pointer;
+}
+
+.switch input::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 0.15s;
+}
+
+.switch input:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.switch input:checked::after {
+  background: var(--accent-text);
+  transform: translateX(18px);
+}
+
+.switch input:focus-visible {
+  box-shadow: var(--focus);
+}
+
+/* Trophy room ---------------------------------------------------------------------------------- */
+
+.trophy-table {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trophy-table > li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1.2fr) minmax(0, 1.6fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 0;
+}
+
+.trophy-table > li + li {
+  border-top: 1px solid var(--border);
+}
+
+.trophy-table__rank {
+  font-family: var(--mono);
+  color: var(--muted);
+  text-align: right;
+}
+
+.trophy-table__player {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.trophy-table__leagues {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.trophy-table__wins {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--gold);
+  font-family: var(--mono);
+  font-size: 1.1rem;
+}
+
+/* How to play ---------------------------------------------------------------------------------- */
+
+.guide {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.guide__lead {
+  margin-top: 8px;
+  max-width: 44em;
+  font-size: 1.02rem;
+}
+
+.guide__toc ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guide__toc a {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 0.86rem;
+  text-decoration: none;
+}
+
+.guide__toc a:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.guide section {
+  scroll-margin-top: 130px;
+}
+
+.guide .panel h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 1.1rem;
+  text-transform: none;
+  letter-spacing: -0.01em;
+}
+
+.guide__step {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  color: var(--accent);
+}
+
+.guide ul:not([class]) {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.guide strong {
+  color: var(--text-h);
+}
+
+.guide__spots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: spot;
+}
+
+.guide__spots li {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  counter-increment: spot;
+}
+
+.guide__spots li::before {
+  content: counter(spot);
+  font-family: var(--mono);
+  color: var(--accent);
+}
+
+.guide__example {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.guide__example th,
+.guide__example td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.guide__example thead th {
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.guide__example .num {
+  text-align: right;
+}
+
+.guide__example tfoot th,
+.guide__example tfoot td {
+  border-bottom: 0;
+  color: var(--text-h);
+}
+
+.faq details {
+  border-top: 1px solid var(--border);
+}
+
+.faq details:first-of-type {
+  border-top: 0;
+}
+
+.faq summary {
+  padding: 12px 2px;
+  color: var(--text-h);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.faq summary:focus-visible {
+  border-radius: var(--radius-sm);
+}
+
+.faq details p {
+  padding: 0 2px 14px 18px;
+}
+
+/* Phones --------------------------------------------------------------------------------------- */
+
+@media (max-width: 720px) {
+  /* 16px keeps iOS from zooming in when a field gets focus. */
+  .form-field input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .account-form > .button,
+  .account-form > .text-link,
+  .landing__actions .button,
+  .auth-switch button {
+    min-height: 44px;
+  }
+
+  .landing__actions .text-link {
+    padding: 11px 4px;
+  }
+
+  .guide__toc a {
+    min-height: 44px;
+  }
+
+  .career {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .player-avatar--large {
+    width: 56px;
+    height: 56px;
+    font-size: 1.25rem;
+  }
+
+  .trophy-table > li {
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+  }
+
+  .trophy-table__leagues {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+}
+
+@media (max-width: 400px) {
+  .auth-card {
+    padding: 20px 16px;
+  }
+
+  .intent {
+    grid-template-columns: 1fr;
+  }
+}

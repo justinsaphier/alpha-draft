@@ -1,4 +1,4 @@
-import { FILTER_STRATEGIES, SORT_STRATEGIES } from '../strategies/stockListStrategies.js';
+import { AVAILABILITY_STRATEGIES, FILTER_STRATEGIES, SORT_STRATEGIES } from '../strategies/stockListStrategies.js';
 
 // One labelled dropdown built from a strategy map ({ key: { label } }).
 function StrategySelect({ id, label, strategies, value, onChange }) {
@@ -16,21 +16,43 @@ function StrategySelect({ id, label, strategies, value, onChange }) {
   );
 }
 
-// Search box plus the sort and filter dropdowns above the stock list. StockList owns the
-// chosen values; this component only renders them and reports changes.
-function StockListControls({ query, sortKey, filterKey, onQueryChange, onSortChange, onFilterChange }) {
+const OUTSIDE_LEAGUE_SORTS = Object.fromEntries(Object.entries(SORT_STRATEGIES).filter(([, sort]) => !sort.leagueOnly));
+
+// Search box, filters and the sort dropdown above the stock list. StockList owns the chosen values;
+// this component only renders them and reports changes. availability is null where nobody owns
+// stocks; its filter and the owner sorts are then left out.
+function StockListControls({
+  query,
+  sortKey,
+  filterKey,
+  availability = null,
+  onQueryChange,
+  onSortChange,
+  onFilterChange,
+  onAvailabilityChange,
+}) {
   return (
-    <div className="stock-list-controls">
+    <div className={`stock-list-controls${availability ? ' stock-list-controls--league' : ''}`}>
       <div className="field field--search">
         <label htmlFor="stock-search">Search</label>
         <input
           id="stock-search"
           type="search"
           placeholder="Ticker or company"
+          autoComplete="off"
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
         />
       </div>
+      {availability && (
+        <StrategySelect
+          id="stock-availability"
+          label="Show"
+          strategies={AVAILABILITY_STRATEGIES}
+          value={availability}
+          onChange={onAvailabilityChange}
+        />
+      )}
       <StrategySelect
         id="stock-filter"
         label="Sector"
@@ -41,7 +63,7 @@ function StockListControls({ query, sortKey, filterKey, onQueryChange, onSortCha
       <StrategySelect
         id="stock-sort"
         label="Sort by"
-        strategies={SORT_STRATEGIES}
+        strategies={availability ? SORT_STRATEGIES : OUTSIDE_LEAGUE_SORTS}
         value={sortKey}
         onChange={onSortChange}
       />

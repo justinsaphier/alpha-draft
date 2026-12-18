@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AuthProvider } from '../../auth/AuthContext.jsx';
+import { peekReturnTo, rememberReturnTo } from '../../routes/returnTo.js';
 import * as stockService from '../../services/stockService.js';
+import { renderWithRouter } from '../../test/renderWithRouter.jsx';
 import SignUpForm from './SignUpForm.jsx';
 
 vi.mock('../../services/stockService.js', () => ({
@@ -9,12 +10,8 @@ vi.mock('../../services/stockService.js', () => ({
   signUp: vi.fn(),
 }));
 
-function renderForm() {
-  return render(
-    <AuthProvider>
-      <SignUpForm />
-    </AuthProvider>,
-  );
+function renderForm(props) {
+  return renderWithRouter(<SignUpForm {...props} />);
 }
 
 function fill(email, password) {
@@ -25,6 +22,7 @@ function fill(email, password) {
 describe('SignUpForm', () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.sessionStorage.clear();
     vi.clearAllMocks();
   });
 
@@ -61,5 +59,53 @@ describe('SignUpForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('An account with this email already exists.');
+  });
+
+  it('offers to sign in when the email already has an account', async () => {
+    stockService.signUp.mockRejectedValue(
+      Object.assign(new Error('x'), { fieldErrors: { email: 'An account with this email already exists.' } }),
+    );
+    const onUseExisting = vi.fn();
+    renderForm({ onUseExisting });
+    fill('p@example.com', 'correct horse');
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Use this email to sign in instead' }));
+    expect(onUseExisting).toHaveBeenCalled();
+  });
+
+  it('remembers where each kind of new player goes next', async () => {
+    stockService.signUp.mockResolvedValue({ token: 't', email: 'p@example.com', role: 'PLAYER' });
+    const { unmount } = renderForm({ intent: 'start' });
+    fill('p@example.com', 'correct horse');
+    fireEvent.click(screen.getByRole('button', { name: 'Create account and start a league' }));
+    await waitFor(() => expect(stockService.signUp).toHaveBeenCalledTimes(1));
+    expect(peekReturnTo()).toBe('/leagues/new');
+    unmount();
+
+    rememberReturnTo('/join/abc');
+    renderForm({ intent: 'join' });
+    fill('q@example.com', 'correct horse');
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    await waitFor(() => expect(stockService.signUp).toHaveBeenCalledTimes(2));
+    expect(peekReturnTo()).toBe('/join/abc');
+  });
+
+  it('forgets the next page when sign-up fails', async () => {
+    stockService.signUp.mockRejectedValue(new Error('Server trouble.'));
+    renderForm({ intent: 'start' });
+    fill('p@example.com', 'correct horse');
+    fireEvent.click(screen.getByRole('button', { name: 'Create account and start a league' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Server trouble.');
+    expect(peekReturnTo()).toBeNull();
+  });
+
+  it('shows and hides the password and rates it', () => {
+    renderForm();
+    fill('p@example.com', 'abc');
+    expect(screen.getByText('5 more characters needed')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'text');
+    fireEvent.click(screen.getByRole('button', { name: 'Hide password' }));
+    expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password');
   });
 });

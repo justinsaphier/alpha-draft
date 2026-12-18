@@ -179,7 +179,8 @@ class SessionLifecycleTest {
 
         mockMvc.perform(post("/auth/reset-password").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"token\":\"" + link.group(1) + "\",\"password\":\"after the reset\"}"))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("reset@example.com"));
 
         profile(token).andExpect(status().isUnauthorized());
         refresh(token).andExpect(status().isUnauthorized());

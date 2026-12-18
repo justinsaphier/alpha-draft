@@ -11,6 +11,8 @@ vi.mock('../services/accountService.js', () => ({
   updateMyProfile: vi.fn(),
   changePassword: vi.fn(),
   refreshSession: vi.fn(),
+  getNotifications: vi.fn(),
+  updateNotifications: vi.fn(),
 }));
 
 const SESSION = { token: 't', email: 'me@example.com', role: 'PLAYER', userId: 4 };
@@ -39,13 +41,21 @@ const storedSession = () => JSON.parse(window.localStorage.getItem(SESSION_KEY))
 
 async function changePasswordTo(password) {
   fireEvent.change(await screen.findByLabelText('Current password'), { target: { value: 'old password' } });
-  fireEvent.change(screen.getByLabelText('New password (at least 8 characters)'), { target: { value: password } });
+  fireEvent.change(screen.getByLabelText('New password'), { target: { value: password } });
   fireEvent.change(screen.getByLabelText('Confirm new password'), { target: { value: password } });
   fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
 }
 
+const PREFERENCES = [
+  { type: 'TRADES', label: 'Trades', description: 'Offers and answers.', enabled: true },
+  { type: 'DRAFT', label: 'Draft day', description: 'Before your draft.', enabled: false },
+];
+
 describe('ProfilePage', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    accountService.getNotifications.mockResolvedValue({ preferences: PREFERENCES });
+  });
   afterEach(() => window.localStorage.clear());
 
   it('shows your profile, credentials and trophies', async () => {
@@ -87,7 +97,7 @@ describe('ProfilePage', () => {
     renderPage();
 
     fireEvent.change(await screen.findByLabelText('Current password'), { target: { value: 'old password' } });
-    fireEvent.change(screen.getByLabelText('New password (at least 8 characters)'), { target: { value: 'new password' } });
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'new password' } });
     fireEvent.change(screen.getByLabelText('Confirm new password'), { target: { value: 'other password' } });
     fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
 
@@ -119,6 +129,34 @@ describe('ProfilePage', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent('Password changed.');
     expect(storedSession()).toEqual(SESSION);
+  });
+
+  it('shows career stats', async () => {
+    accountService.getMyProfile.mockResolvedValue({
+      ...mine,
+      career: { leaguesPlayed: 2, championships: 1, bestFinish: 1, bestFinishTeams: 8, totalPoints: 214.66 },
+    });
+    renderPage();
+
+    expect(await screen.findByText('1st')).toBeInTheDocument();
+    expect(screen.getByText('of 8')).toBeInTheDocument();
+    expect(screen.getByText('+214.7')).toBeInTheDocument();
+  });
+
+  it('turns one kind of email off, and back on when saving fails', async () => {
+    accountService.getMyProfile.mockResolvedValue(mine);
+    accountService.updateNotifications.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('No luck.'));
+    renderPage();
+
+    const trades = await screen.findByRole('switch', { name: 'Trades' });
+    fireEvent.click(trades);
+    expect(trades).not.toBeChecked();
+    expect(accountService.updateNotifications).toHaveBeenCalledWith({ TRADES: false }, 't');
+    expect(await screen.findByText('“Trades” emails are off.')).toBeInTheDocument();
+
+    fireEvent.click(trades);
+    expect(await screen.findByText('No luck.')).toBeInTheDocument();
+    expect(trades).not.toBeChecked();
   });
 
   it("shows another player's profile without edit forms", async () => {

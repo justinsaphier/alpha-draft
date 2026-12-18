@@ -1,8 +1,11 @@
 package com.alphadraft.skeleton.league;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import com.alphadraft.skeleton.price.PriceRefreshFinished;
 import org.slf4j.LoggerFactory;
@@ -23,6 +26,8 @@ public class LeagueScheduler {
     private final DraftService draft;
     private final SeasonService season;
     private final Clock clock;
+    // League id -> the draft time already reported as failing.
+    private final Map<Integer, Instant> notStarted = new ConcurrentHashMap<>();
 
     public LeagueScheduler(LeagueService league, DraftService draft, SeasonService season, Clock clock) {
         this.league = league;
@@ -31,7 +36,9 @@ public class LeagueScheduler {
         this.clock = clock;
     }
 
-    @Scheduled(initialDelayString = "${app.league.draft-check-ms:60000}", fixedDelayString = "${app.league.draft-check-ms:60000}")
+    // Often, because the players are watching the countdown reach zero. A draft that cannot start (nobody
+    // has joined) is reported once, not every time.
+    @Scheduled(initialDelayString = "${app.league.draft-check-ms:5000}", fixedDelayString = "${app.league.draft-check-ms:5000}")
     public void startDraftWhenDue() {
         for (League current : league.all()) {
             if (current.getStatus() != LeagueStatus.REGISTRATION || current.getDraftAt() == null
@@ -40,9 +47,12 @@ public class LeagueScheduler {
             }
             try {
                 draft.startDraft(current.getId());
+                notStarted.remove(current.getId());
                 log.info("{}: draft started automatically at the scheduled time", current.getName());
             } catch (RuntimeException e) {
-                log.warn("{}: scheduled draft not started: {}", current.getName(), e.getMessage());
+                if (!current.getDraftAt().equals(notStarted.put(current.getId(), current.getDraftAt()))) {
+                    log.warn("{}: scheduled draft not started: {}", current.getName(), e.getMessage());
+                }
             }
         }
     }

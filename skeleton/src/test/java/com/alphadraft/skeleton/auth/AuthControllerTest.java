@@ -40,13 +40,16 @@ class AuthControllerTest {
     @MockitoBean
     private PasswordService passwordService;
 
+    @MockitoBean
+    private PasswordResetRequests resetRequests;
+
     @Test
     void forgotPasswordIsOpenAndAnswersTheSameForAnyEmail() throws Exception {
         mockMvc.perform(post("/auth/forgot-password").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"nobody@example.com\"}"))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.message").exists());
-        org.mockito.Mockito.verify(passwordService).requestReset("nobody@example.com");
+        org.mockito.Mockito.verify(resetRequests).request("nobody@example.com", "127.0.0.1");
     }
 
     @Test

@@ -45,6 +45,11 @@ function AccountMenu({ theme, onToggleTheme }) {
                 <Icon name="trophy" size={16} /> Trophy room
               </Link>
             </li>
+            <li>
+              <Link className="popover__action" to={paths.howToPlay()} onClick={() => close()}>
+                <Icon name="check" size={16} /> How to play
+              </Link>
+            </li>
             {isAdmin && (
               <li>
                 <Link className="popover__action" to={paths.admin()} onClick={() => close()}>

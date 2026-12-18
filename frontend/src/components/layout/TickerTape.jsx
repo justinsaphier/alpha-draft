@@ -1,10 +1,13 @@
+import { Link } from 'react-router';
+import { paths } from '../../routes/paths.js';
 import { formatPrice } from '../../utils/format.js';
 
 // A scrolling strip of your holdings with this month's return, like the tape on a market site.
 // items: [{ ticker, price, returnPct }] where returnPct is a percentage (2.5 means +2.5%).
 // The list is drawn twice so the CSS animation can loop without a gap; the copy is hidden from
 // screen readers.
-function TickerTape({ items, label = 'Your holdings, month to date' }) {
+// Each symbol opens the stock's page, in the league when leagueId is given.
+function TickerTape({ items, leagueId = null, label = 'Your holdings, month to date' }) {
   const rows = (items ?? []).filter((item) => item && item.ticker);
   if (rows.length === 0) {
     return null;
@@ -16,7 +19,13 @@ function TickerTape({ items, label = 'Your holdings, month to date' }) {
         const up = hasReturn && Number(item.returnPct) >= 0;
         return (
           <li key={item.ticker} className="ticker-tape__item">
-            <span className="ticker-tape__symbol">{item.ticker}</span>
+            <Link
+              className="ticker-tape__symbol ticker-link"
+              to={leagueId == null ? paths.anyStock(item.ticker) : paths.stock(leagueId, item.ticker)}
+              tabIndex={hidden ? -1 : undefined}
+            >
+              {item.ticker}
+            </Link>
             <span className="ticker-tape__price">{formatPrice(item.price) || '—'}</span>
             {hasReturn && (
               <span className={`ticker-tape__change ${up ? 'pos' : 'neg'}`}>

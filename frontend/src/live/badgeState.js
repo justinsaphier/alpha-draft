@@ -10,6 +10,8 @@ const SESSION_OF_PHASE = { open: 'REGULAR', pre: 'PRE', after: 'POST', closed: '
 //   pre        PRE-MARKET
 //   post       AFTER HOURS
 //   closed     CLOSED
+// Null during regular hours when nothing on the page shows prices: the feed is off on purpose then,
+// and calling that DELAYED would look like a fault.
 export function badgeState(status, now = new Date()) {
   const session = status?.session ?? SESSION_OF_PHASE[marketSession(now).phase];
   const connected = Boolean(status?.connected);
@@ -17,6 +19,9 @@ export function badgeState(status, now = new Date()) {
     return { state: 'simulated', label: 'SIMULATED', title: 'Made-up prices for local development, not market data.' };
   }
   if (session === 'REGULAR') {
+    if (!connected && status?.transport === 'off' && status.source !== 'none') {
+      return null;
+    }
     return connected
       ? { state: 'live', label: 'LIVE', title: 'Prices update every second.' }
       : {
