@@ -61,7 +61,7 @@ function ShellFrame() {
       <a className="skip-link" href="#main" onClick={skipToContent}>
         Skip to content
       </a>
-      {isSignedIn && <TickerTape items={tape} />}
+      {isSignedIn && <TickerTape items={tape} leagueId={contextLeagueId} />}
       <AppHeader
         isSignedIn={isSignedIn}
         switcherLeagueId={contextLeagueId}

@@ -635,7 +635,8 @@
   animation: tape linear infinite;
 }
 
-.ticker-tape:hover .ticker-tape__track {
+.ticker-tape:hover .ticker-tape__track,
+.ticker-tape:focus-within .ticker-tape__track {
   animation-play-state: paused;
 }
 
