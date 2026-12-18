@@ -4,10 +4,10 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -210,9 +210,12 @@ class StockResearchApiTest {
     void aMemberSeesWhoOwnsAStockAndHowItWasCalledInMonthsThatHaveLocked() throws Exception {
         League live = league(DemoDataSeeder.LIVE_LEAGUE);
         long blake = leagues.teamOf(live.getId(), DemoCast.BLAKE.email()).orElseThrow().getId();
-        DraftPick pick = draftPicks.findByTeamIdOrderByOverallAsc(blake).get(0);
-        assertTrue(callPicks.findByTeamIdAndMonthIndex(blake, live.getCurrentMonth() + 1).stream()
-                .anyMatch(call -> call.getTicker().equals(pick.getTicker())), "Blake has sent next month's calls");
+        List<CallPick> nextCalls = callPicks.findByTeamIdAndMonthIndex(blake, live.getCurrentMonth() + 1);
+        assertFalse(nextCalls.isEmpty(), "Blake has sent next month's calls");
+        // One Blake keeps next month: the demo trade sends another one away.
+        DraftPick pick = draftPicks.findByTeamIdOrderByOverallAsc(blake).stream()
+                .filter(drafted -> nextCalls.stream().anyMatch(call -> call.getTicker().equals(drafted.getTicker())))
+                .findFirst().orElseThrow();
 
         String path = "/leagues/" + live.getId() + "/stocks/" + pick.getTicker();
         for (DemoCast.Player viewer : List.of(DemoCast.ALEX, DemoCast.BLAKE)) {

@@ -96,27 +96,11 @@ public class LeagueNotifications {
                         + button("Open the league", team, ""), null);
     }
 
-    // ---- Trades. gets and gives are from the point of view of the team being told, e.g. "NVDA". -----
+    // ---- Trades and waivers ------------------------------------------------------------------------
 
-    public void tradeOffered(String leagueName, Team to, String fromTeamName, String gets, String gives) {
-        toPlayer(to, NotificationType.TRADES, leagueName + ": a trade offer from " + fromTeamName,
-                fromTeamName + " offers you a trade in " + leagueName + ".\n\nYou get " + gets + ".\nYou give " + gives + "."
-                        + button("Answer the offer", to, "/trades"), null);
-    }
-
-    // effectiveMonth says when the swap counts, e.g. "January 2027"; null leaves that out.
-    public void tradeAccepted(String leagueName, Team to, String otherTeamName, String gets, String gives,
-                              String effectiveMonth) {
-        toPlayer(to, NotificationType.TRADES, leagueName + ": your trade with " + otherTeamName + " is accepted",
-                "Your trade with " + otherTeamName + " in " + leagueName + " is accepted.\n\nYou get " + gets + ".\nYou give "
-                        + gives + "." + (effectiveMonth == null ? "" : "\n\nIt counts from " + effectiveMonth + ".")
-                        + button("See your trades", to, "/trades"), null);
-    }
-
-    public void tradeVetoed(String leagueName, Team to, String otherTeamName, String gets, String gives) {
-        toPlayer(to, NotificationType.TRADES, leagueName + ": your trade was vetoed",
-                "The commissioner of " + leagueName + " vetoed your trade with " + otherTeamName + " (your " + gives + " for "
-                        + gets + "). Both rosters stay as they were." + button("See your trades", to, "/trades"), null);
+    // The words come from TradeService and FreeAgentService, through MoveNotifications.
+    public void rosterMove(Team team, String subject, String body) {
+        toPlayer(team, NotificationType.TRADES, subject, body + button("See your trades", team, "/trades"), null);
     }
 
     // ------------------------------------------------------------------------------------------------

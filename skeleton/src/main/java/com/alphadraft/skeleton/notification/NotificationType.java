@@ -14,7 +14,7 @@ public enum NotificationType {
             "leagues waiting for your calls", false, false),
     MONTH_SCORED("Month results", "Your points and rank when a month is scored.", "month results", false, true),
     LEAGUE_WON("League wins", "When you win a league.", "league wins", true, true),
-    TRADES("Trades", "New offers, accepted trades and vetoes.", "trade updates", false, true),
+    TRADES("Trades", "Offers, answers, vetoes and waiver claims.", "trade updates", false, true),
     LEAGUE_JOINED("League requests", "When a league accepts you.", "leagues accepted you", false, true);
 
     private final String label;

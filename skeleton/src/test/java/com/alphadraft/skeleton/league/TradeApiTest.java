@@ -2,6 +2,7 @@ package com.alphadraft.skeleton.league;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -11,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.alphadraft.skeleton.auth.TokenService;
 import com.alphadraft.skeleton.model.Role;
 import com.alphadraft.skeleton.model.User;
+import com.alphadraft.skeleton.notification.NotificationEmailRepository;
 import com.alphadraft.skeleton.repository.UserRepository;
 import java.time.Duration;
 import java.util.List;
@@ -32,6 +34,8 @@ class TradeApiTest extends MovesTestBase {
     @Autowired MockMvc mockMvc;
     @Autowired TokenService tokens;
     @Autowired UserRepository users;
+    @Autowired LeagueRepository leagues;
+    @Autowired NotificationEmailRepository emails;
 
     private ResultActions as(String email, MockHttpServletRequestBuilder request) throws Exception {
         User user = users.findByEmail(email)
@@ -150,5 +154,45 @@ class TradeApiTest extends MovesTestBase {
                 .andExpect(jsonPath("$.teams[?(@.team.id == " + bob.getId() + ")].canOffer").value(true))
                 .andExpect(jsonPath("$.teams[?(@.team.id == " + alice.getId() + ")].mine").value(true))
                 .andExpect(jsonPath("$.teams[0].stocks", hasSize(6)));
+    }
+
+    @Test
+    void theCommissionerRunsTheTradeRulesWithoutBeingASiteAdmin() throws Exception {
+        League run = current();
+        run.setCommissionerEmail(CAROL);
+        leagues.save(run);
+        String rules = "{\"reviewEnabled\":true,\"addsPerMonth\":1}";
+
+        as(BOB, put("/leagues/" + id + "/trades/settings").contentType("application/json").content(rules))
+                .andExpect(status().isForbidden());
+        as(CAROL, put("/leagues/" + id + "/trades/settings").contentType("application/json").content(rules))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.canEdit").value(true));
+
+        Trade trade = trades.accept(id, offer(alice, bob, 1).getId(), bob);
+        send(CAROL, "/trades/" + trade.getId() + "/veto", "{}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("VETOED"));
+    }
+
+    @Test
+    void theStockPageShowsWhoHoldsAStockAfterAPickup() throws Exception {
+        String added = free(1, 0);
+        read(ALICE, "/stocks/" + added).andExpect(jsonPath("$.ownership.available").value(true));
+
+        send(ALICE, "/moves", "{\"add\":\"" + added + "\",\"drop\":\"" + held(alice, 1) + "\"}").andExpect(status().isCreated());
+
+        read(BOB, "/stocks/" + added).andExpect(jsonPath("$.ownership.available").value(false))
+                .andExpect(jsonPath("$.ownership.owner.teamId").value(alice.getId()))
+                .andExpect(jsonPath("$.ownership.canAdd").value(false));
+    }
+
+    @Test
+    void anOfferBecomesATradesEmailThatThePlayerCanTurnOff() throws Exception {
+        read(BOB, "/trades").andExpect(status().isOk()); // signs Bob up, so he has an inbox
+        long bobsId = users.findByEmail(BOB).orElseThrow().getId();
+
+        offer(alice, bob, 1);
+
+        assertTrue(emails.findByUserIdAndKindAndSentAtIsNullOrderByIdAsc(bobsId, "TRADES").stream()
+                .anyMatch(mail -> mail.getSubject().contains("trade offer from") && mail.getBody().contains("/trades")));
     }
 }

@@ -5,6 +5,7 @@ import PlayersSection from '../components/leagues/settings/PlayersSection.jsx';
 import SeasonSection from '../components/leagues/settings/SeasonSection.jsx';
 import SettingsSection from '../components/leagues/settings/SettingsSection.jsx';
 import TeamSection from '../components/leagues/settings/TeamSection.jsx';
+import TradesSection from '../components/leagues/settings/TradesSection.jsx';
 import { useToast } from '../components/toast/useToast.js';
 import EmptyState from '../components/ui/EmptyState.jsx';
 import ErrorState from '../components/ui/ErrorState.jsx';
@@ -21,12 +22,13 @@ const MANAGER_SECTIONS = [
   { id: 'players', label: 'Players', Section: PlayersSection },
   { id: 'season', label: 'Draft & season', Section: SeasonSection },
   { id: 'league', label: 'League', Section: SettingsSection },
+  { id: 'trades', label: 'Trade rules', Section: TradesSection },
   { id: 'log', label: 'Log', Section: LogSection },
 ];
 
 // /leagues/:leagueId/settings. Every player finds their own team here; whoever runs the league also
 // gets the commissioner's sections. The open section is in the address (?section=players).
-function LeagueSettingsPage({ leagueId, token }) {
+function LeagueSettingsPage({ leagueId, token, onUnauthorized }) {
   const { league, canManage, reloadLeagues } = useLeagueContext();
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -120,7 +122,7 @@ function LeagueSettingsPage({ leagueId, token }) {
       {current === TEAM ? (
         <TeamSection league={summary} token={token} onChange={change} onGone={goodbye} />
       ) : (
-        <Section view={view} token={token} onChange={change} onGone={goodbye} />
+        <Section view={view} token={token} onChange={change} onGone={goodbye} onUnauthorized={onUnauthorized} />
       )}
     </div>
   );

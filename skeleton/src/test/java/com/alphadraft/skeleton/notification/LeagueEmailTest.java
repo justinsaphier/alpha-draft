@@ -144,8 +144,8 @@ class LeagueEmailTest {
         account("trader@example.com");
         Team team = acceptedTeam(league("Trade League", null), "trader@example.com");
 
-        notifications.tradeOffered("Trade League", team, "Rivals", "NVDA", "MSFT");
-        notifications.tradeOffered("Trade League", team, "Others", "JPM", "GS");
+        notifications.rosterMove(team, "Trade League: trade offer from Rivals", "You get NVDA. You give MSFT.");
+        notifications.rosterMove(team, "Trade League: trade offer from Others", "You get JPM. You give GS.");
         center.flush();
         assertTrue(OUTBOX.isEmpty(), "waits a moment for more news");
         later(Duration.ofMinutes(1));
@@ -159,7 +159,7 @@ class LeagueEmailTest {
         assertTrue(first.body().contains("https://alphadraft.example/leagues/" + team.getLeagueId() + "/trades"));
 
         later(Duration.ofHours(3));
-        notifications.tradeVetoed("Trade League", team, "Rivals", "NVDA", "MSFT");
+        notifications.rosterMove(team, "Trade League: your trade was vetoed", "Both rosters stay as they were.");
         later(Duration.ofMinutes(1));
         center.flush();
         assertEquals(1, OUTBOX.size(), "one email of a kind a day");

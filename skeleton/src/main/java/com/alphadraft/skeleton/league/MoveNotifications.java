@@ -1,35 +1,21 @@
 package com.alphadraft.skeleton.league;
 
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-// Emails about trades and waiver claims. They go out only once the change is saved, so nobody hears
-// about a move that was rolled back, and a slow mail server never holds a league's rosters locked.
+// Emails about trades and waiver claims. They go through LeagueNotifications like all league news, so
+// they respect each player's choices and go out only once the change is saved.
 @Component
 public class MoveNotifications {
 
-    private final Notifier notifier;
+    private final LeagueNotifications notifications;
 
-    public MoveNotifications(Notifier notifier) {
-        this.notifier = notifier;
+    public MoveNotifications(LeagueNotifications notifications) {
+        this.notifications = notifications;
     }
 
     public void send(League league, Team team, String subject, String body) {
-        if (team == null || team.isBot() || team.getOwnerEmail() == null) {
-            return;
+        if (team != null) {
+            notifications.rosterMove(team, league.getName() + ": " + subject, body);
         }
-        String email = team.getOwnerEmail();
-        String title = league.getName() + ": " + subject;
-        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            notifier.send(email, title, body);
-            return;
-        }
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                notifier.send(email, title, body);
-            }
-        });
     }
 }

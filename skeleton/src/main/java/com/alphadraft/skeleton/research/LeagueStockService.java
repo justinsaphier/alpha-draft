@@ -10,6 +10,7 @@ import com.alphadraft.skeleton.league.LeagueService;
 import com.alphadraft.skeleton.league.LeagueStatus;
 import com.alphadraft.skeleton.league.PriceSnapshot;
 import com.alphadraft.skeleton.league.PriceSnapshotRepository;
+import com.alphadraft.skeleton.league.RosterService;
 import com.alphadraft.skeleton.league.RosterSpots;
 import com.alphadraft.skeleton.league.Scoring;
 import com.alphadraft.skeleton.league.Team;
@@ -66,15 +67,18 @@ public class LeagueStockService {
     private final PriceSnapshotRepository snapshots;
     private final ResearchCloseQueries closes;
     private final StockFinder stocks;
+    private final RosterService rosters;
 
     public LeagueStockService(LeagueService leagues, DraftPickRepository draftPicks, CallPickRepository callPicks,
-                              PriceSnapshotRepository snapshots, ResearchCloseQueries closes, StockFinder stocks) {
+                              PriceSnapshotRepository snapshots, ResearchCloseQueries closes, StockFinder stocks,
+                              RosterService rosters) {
         this.leagues = leagues;
         this.draftPicks = draftPicks;
         this.callPicks = callPicks;
         this.snapshots = snapshots;
         this.closes = closes;
         this.stocks = stocks;
+        this.rosters = rosters;
     }
 
     public LeagueStock stockInLeague(int leagueId, String ticker, String viewerEmail, boolean siteAdmin) {
@@ -109,7 +113,7 @@ public class LeagueStockService {
         Team drafter = pick == null ? null : byId(teams, pick.getTeamId());
         Drafted drafted = drafter == null ? null
                 : new Drafted(pick.getRound(), pick.getOverall(), drafter.getId(), drafter.getName());
-        Team holder = ownerNow(drafter);
+        Team holder = ownerNow(league, stock, teams);
         Owner owner = holder == null ? null : new Owner(holder.getId(), holder.getName(), holder.getColor(), holder.isBot(),
                 viewer != null && viewer.getId() == holder.getId());
         boolean rostersOpen = league.getStatus() == LeagueStatus.PRESEASON || league.getStatus() == LeagueStatus.IN_SEASON;
@@ -118,10 +122,11 @@ public class LeagueStockService {
                 owner == null && rostersOpen && viewer != null);
     }
 
-    // The one place that decides who holds a stock today. Rosters are what was drafted; once stocks can
-    // change hands, this is what has to ask the roster-by-month service instead.
-    private static Team ownerNow(Team drafter) {
-        return drafter;
+    // Who holds the stock today, after any trades and pickups; the same answer the stock pool gets.
+    private Team ownerNow(League league, Stock stock, List<Team> teams) {
+        return rosters.owned(league.getId()).stream()
+                .filter(slot -> slot.getStockId() == stock.getId())
+                .findFirst().map(slot -> byId(teams, slot.getTeamId())).orElse(null);
     }
 
     // Every month that has started. Month prices are the ones the league is scored on when it has them;

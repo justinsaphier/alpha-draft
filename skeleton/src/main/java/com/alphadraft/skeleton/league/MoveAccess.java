@@ -15,9 +15,9 @@ public class MoveAccess {
         this.league = league;
     }
 
-    // The one place that decides who manages a league here. Today that is the site admin.
+    // The league's commissioner or the site admin, as everywhere else.
     public boolean canManage(int leagueId, Authentication caller) {
-        return caller.getAuthorities().stream().anyMatch(role -> "ROLE_ADMIN".equals(role.getAuthority()));
+        return LeagueAccess.canManage(league.league(leagueId), caller);
     }
 
     public void requireManager(int leagueId, Authentication caller) {
