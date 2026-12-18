@@ -351,6 +351,11 @@ a.owner-chip:hover {
   background: var(--surface-2);
 }
 
+/* Row headings take the row's background, not the column headings' own. */
+.stock-table tbody th {
+  background: none;
+}
+
 .stock-table__name {
   color: var(--text-h);
   font-weight: 500;
@@ -377,8 +382,10 @@ a.owner-chip:hover {
   margin-left: 4px;
 }
 
+/* Table cells don't wrap by default; the stock card inside this one has to. */
 .stock-table__extra > td {
   padding: 16px;
+  white-space: normal;
   background: var(--surface-2);
 }
 
