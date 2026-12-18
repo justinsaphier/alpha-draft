@@ -16,13 +16,17 @@ import java.util.Optional;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 // The stored closes live quotes are measured against, held in memory so a tick never needs a
 // query: for each ticker its latest close and the close before that. It also knows the stock
 // pool, to tell real tickers from typos. LivePriceService reloads it every few minutes, and it
-// reloads itself as soon as a price refresh finishes.
+// reloads itself as soon as a price refresh finishes. An empty pool counts as not loaded yet and
+// is looked up again on the next use (at most every RETRY_NANOS): on a fresh database the stocks
+// are seeded after this first loads, and every ticker must not read as unknown until the next
+// scheduled reload.
 @Component
 public class LiveCloseBook {
 
@@ -53,18 +57,25 @@ public class LiveCloseBook {
     private final DailyPriceRepository prices;
     private final LiveCloseQueries queries;
 
-    // While nothing has loaded yet, a failed load is retried at most this often.
-    private static final long RETRY_NANOS = 30_000_000_000L;
+    // While nothing has loaded yet (a failed load, or an empty pool), it is retried at most this often.
+    static final long RETRY_NANOS = 30_000_000_000L;
 
     private volatile Map<String, Closes> closes = Map.of();
     private volatile Set<String> pool = Set.of();
     private volatile boolean loaded;
     private volatile long lastAttempt;
+    private final long retryNanos;
 
+    @Autowired
     public LiveCloseBook(StockRepository stocks, DailyPriceRepository prices, LiveCloseQueries queries) {
+        this(stocks, prices, queries, RETRY_NANOS);
+    }
+
+    LiveCloseBook(StockRepository stocks, DailyPriceRepository prices, LiveCloseQueries queries, long retryNanos) {
         this.stocks = stocks;
         this.prices = prices;
         this.queries = queries;
+        this.retryNanos = retryNanos;
     }
 
     public static Instant closeTime(LocalDate day) {
@@ -119,14 +130,14 @@ public class LiveCloseBook {
             }
             closes = Map.copyOf(next);
             pool = Set.copyOf(names);
-            loaded = true;
+            loaded = !names.isEmpty();
         } catch (RuntimeException e) {
             log.warn("Could not load the stored closes for live prices: {}", e.getMessage());
         }
     }
 
     private void ensureLoaded() {
-        if (!loaded && (lastAttempt == 0 || System.nanoTime() - lastAttempt > RETRY_NANOS)) {
+        if (!loaded && (lastAttempt == 0 || System.nanoTime() - lastAttempt >= retryNanos)) {
             reload();
         }
     }

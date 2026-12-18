@@ -7,6 +7,7 @@ import com.alphadraft.skeleton.testsupport.FakeStockRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -57,7 +58,28 @@ final class StoredCloses {
                 return ids.values().stream().map(id -> nth(id, 0)).flatMap(Optional::stream).toList();
             }
         };
-        LiveCloseQueries queries = () -> ids.values().stream().map(id -> nth(id, 1)).flatMap(Optional::stream).toList();
+        LiveCloseQueries queries = new LiveCloseQueries() {
+            @Override
+            public List<DailyPrice> findCloseBeforeLatestForEachStock() {
+                return ids.values().stream().map(id -> nth(id, 1)).flatMap(Optional::stream).toList();
+            }
+
+            // The database queries behind the method above; LiveCloseQueriesTest runs them on H2.
+            @Override
+            public List<Object[]> findNewestTradeDateOfEachStock() {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public List<Object[]> findNewestTradeDateBefore(Collection<Integer> stockIds, LocalDate before) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public List<DailyPrice> findByTradeDateInAndStockIdIn(Collection<LocalDate> days, Collection<Integer> stockIds) {
+                throw new UnsupportedOperationException();
+            }
+        };
         return new LiveCloseBook(new FakeStockRepository(stocks.toArray(new Stock[0])), prices, queries);
     }
 
