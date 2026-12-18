@@ -174,7 +174,7 @@ class SessionLifecycleTest {
         passwords.requestReset("reset@example.com");
         ArgumentCaptor<String> email = ArgumentCaptor.forClass(String.class);
         verify(notifier).send(eq("reset@example.com"), anyString(), email.capture());
-        Matcher link = Pattern.compile("\\?reset=([A-Za-z0-9_-]+)").matcher(email.getValue());
+        Matcher link = Pattern.compile("/reset-password\\?token=([A-Za-z0-9_-]+)").matcher(email.getValue());
         assertTrue(link.find());
 
         mockMvc.perform(post("/auth/reset-password").contentType(MediaType.APPLICATION_JSON)

@@ -60,7 +60,7 @@ public class PasswordService {
             notifier.send(user.getEmail(), "Reset your Alpha Draft password",
                     "Someone asked to reset the password for this account. To choose a new password, open this "
                             + "link within " + LINK_LIFETIME.toMinutes() + " minutes:\n\n"
-                            + frontendUrl + "/?reset=" + token + "\n\n"
+                            + frontendUrl + "/reset-password?token=" + token + "\n\n"
                             + "If it was not you, ignore this email. Your password has not changed.");
         });
     }
