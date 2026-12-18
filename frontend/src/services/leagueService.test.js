@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { createLeague, deleteLeague, getLeague, listLeagues, pickStock, saveCalls, setFirstMonth, setSeasonLength } from './leagueService.js';
+import { deleteLeague, getLeague, listLeagues, pickStock, saveCalls, setFirstMonth, setSeasonLength } from './leagueService.js';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -54,36 +54,24 @@ test('sends calls for the chosen league as JSON with the 2x pick', async () => {
   expect(JSON.parse(options.body)).toEqual({ directions: { AAPL: 'LONG', JPM: 'SHORT' }, levered: 'AAPL' });
 });
 
-test('an admin creates a league with its season length', async () => {
-  const fetchSpy = respond(201, { id: 9 });
-
-  const created = await createLeague({ name: 'New', leagueSize: 6, firstMonth: '2027-01', seasonMonths: 6 }, 'admin-token');
-
-  expect(created.id).toBe(9);
-  const [url, options] = fetchSpy.mock.calls[0];
-  expect(url).toBe('http://localhost:8080/admin/leagues');
-  expect(options.method).toBe('POST');
-  expect(JSON.parse(options.body).seasonMonths).toBe(6);
-});
-
-test('an admin changes the season length', async () => {
+test('a commissioner changes the season length', async () => {
   const fetchSpy = respond(204);
 
   await expect(setSeasonLength(4, 5, 'admin-token')).resolves.toBeNull();
 
   const [url, options] = fetchSpy.mock.calls[0];
-  expect(url).toBe('http://localhost:8080/admin/leagues/4/season-length');
+  expect(url).toBe('http://localhost:8080/leagues/4/manage/season-length');
   expect(options.method).toBe('PUT');
   expect(JSON.parse(options.body)).toEqual({ months: 5 });
 });
 
-test('an admin sets the first month of the season', async () => {
+test('a commissioner sets the first month of the season', async () => {
   const fetchSpy = respond(204);
 
   await setFirstMonth(4, '2027-02', 'admin-token');
 
   const [url, options] = fetchSpy.mock.calls[0];
-  expect(url).toBe('http://localhost:8080/admin/leagues/4/first-month');
+  expect(url).toBe('http://localhost:8080/leagues/4/manage/first-month');
   expect(JSON.parse(options.body)).toEqual({ firstMonth: '2027-02' });
 });
 
@@ -93,7 +81,7 @@ test('deleting a league sends the typed name', async () => {
   await deleteLeague(4, 'Old League', 'admin-token');
 
   const [url, options] = fetchSpy.mock.calls[0];
-  expect(url).toBe('http://localhost:8080/admin/leagues/4/delete');
+  expect(url).toBe('http://localhost:8080/leagues/4/manage/delete');
   expect(JSON.parse(options.body)).toEqual({ confirmName: 'Old League' });
 });
 
