@@ -9,6 +9,7 @@ import com.alphadraft.skeleton.repository.UserRepository;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.math.BigDecimal;
 import java.security.Principal;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -70,9 +71,23 @@ public class LeagueController {
     public record Eligible(String ticker, String name, String sector) {
     }
 
-    public record DraftView(LeagueStatus status, Integer currentOverall, boolean myTurn, String onTheClock,
-                            Instant onTheClockUntil, List<DraftPickView> picks, List<Eligible> eligible) {
+    // What each round picks from, e.g. round 2: "Financials / Real Estate".
+    public record DraftRound(int round, int spot, String label, List<String> sectors) {
     }
+
+    // myTeamId, myNextOverall and picksUntilMyTurn (0 = on the clock) are null for someone without a team
+    // or with no pick left; serverTime lets the countdown ignore a wrong clock on the player's device.
+    // teamsInRoom has the ids of the teams whose owner has the draft room open.
+    public record DraftView(LeagueStatus status, Integer currentOverall, boolean myTurn, String onTheClock,
+                            Instant onTheClockUntil, List<DraftPickView> picks, List<Eligible> eligible,
+                            Long myTeamId, Integer myNextOverall, Integer picksUntilMyTurn, boolean myAutodraft,
+                            int pickSeconds, Instant draftAt, Instant serverTime, List<DraftRound> rounds,
+                            List<Long> teamsInRoom) {
+    }
+
+    // The same in every league: round n picks from the nth roster spot (see SnakeDraft).
+    private static final List<DraftRound> ROUNDS = RosterSpots.ALL.stream()
+            .map(spot -> new DraftRound(RosterSpots.ALL.indexOf(spot) + 1, spot.id(), spot.label(), spot.sectors())).toList();
 
     public record OwnerRow(String ticker, long teamId, String teamName, String teamColor) {
     }
@@ -91,10 +106,12 @@ public class LeagueController {
     private final DailyPriceRepository prices;
     private final UserRepository users;
     private final TrophyRepository trophies;
+    private final DraftPresence presence;
+    private final Clock clock;
 
     public LeagueController(LeagueService league, DraftService draft, CallService calls, SeasonService season,
                             StockRepository stocks, DailyPriceRepository prices, UserRepository users,
-                            TrophyRepository trophies) {
+                            TrophyRepository trophies, DraftPresence presence, Clock clock) {
         this.league = league;
         this.draft = draft;
         this.calls = calls;
@@ -103,6 +120,8 @@ public class LeagueController {
         this.prices = prices;
         this.users = users;
         this.trophies = trophies;
+        this.presence = presence;
+        this.clock = clock;
     }
 
     // The player's teams, the seated players and the trophies are each read once for the whole list,
@@ -295,9 +314,10 @@ public class LeagueController {
     private DraftView buildDraft(int leagueId, String email) {
         League current = league.league(leagueId);
         Map<Long, Team> teams = teamIndex(leagueId);
-        Map<Integer, Stock> byId = stockIndex();
+        Team mine = teams.values().stream().filter(t -> email.equalsIgnoreCase(t.getOwnerEmail())).findFirst().orElse(null);
         List<DraftPickView> picks = new ArrayList<>();
         DraftPick turn = null;
+        DraftPick myNext = null;
         Set<Integer> taken = new HashSet<>();
         for (DraftPick pick : draft.board(leagueId)) {
             Team team = teams.get(pick.getTeamId());
@@ -311,6 +331,9 @@ public class LeagueController {
             } else if (turn == null) {
                 turn = pick;
             }
+            if (myNext == null && mine != null && pick.getStockId() == null && pick.getTeamId() == mine.getId()) {
+                myNext = pick;
+            }
         }
         boolean myTurn = false;
         String onClock = null;
@@ -320,7 +343,7 @@ public class LeagueController {
             onClock = onTurn.getName();
             myTurn = onTurn.getOwnerEmail() != null && onTurn.getOwnerEmail().equalsIgnoreCase(email);
             if (myTurn) {
-                for (Stock stock : byId.values()) {
+                for (Stock stock : stocks.findAll()) {
                     if (RosterSpots.spotForSector(stock.getSector()) == turn.getSpotId() && !taken.contains(stock.getId())) {
                         eligible.add(new Eligible(stock.getTicker(), stock.getName(), stock.getSector()));
                     }
@@ -329,7 +352,14 @@ public class LeagueController {
             }
         }
         Instant until = turn == null ? null : turn.getDeadline();
-        return new DraftView(current.getStatus(), turn == null ? null : turn.getOverall(), myTurn, onClock, until, picks, eligible);
+        if (mine != null) {
+            presence.seen(mine.getId());
+        }
+        return new DraftView(current.getStatus(), turn == null ? null : turn.getOverall(), myTurn, onClock, until, picks, eligible,
+                mine == null ? null : mine.getId(), myNext == null ? null : myNext.getOverall(),
+                myNext == null ? null : myNext.getOverall() - turn.getOverall(), mine != null && draft.isAutodrafting(mine),
+                current.getPickSeconds(), current.getDraftAt(), clock.instant(), ROUNDS,
+                presence.present(List.copyOf(teams.keySet())));
     }
 
     private Map<Long, Team> teamIndex(int leagueId) {
