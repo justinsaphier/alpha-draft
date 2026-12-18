@@ -231,7 +231,7 @@ public class SeasonService {
             StandingRow row = rows.get(team.getId());
             if (!team.isBot() && row != null) {
                 notifications.monthScored(current.getName(), team, CallService.label(current, month),
-                        row.monthly().get(month), nextLabel);
+                        row.monthly().get(month), row.rank(), rows.size(), nextLabel);
             }
         }
     }

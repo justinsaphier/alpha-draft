@@ -25,6 +25,11 @@ public class DevLogNotifier implements Notifier {
         log.info("Email to {} (dev: not sent)\nSubject: {}\n{}", to, subject, body);
     }
 
+    @Override
+    public boolean isQuiet() {
+        return held.get() != null;
+    }
+
     // Runs work on this thread without printing its messages, then says how many there were.
     public <T> T quietly(Supplier<T> work) {
         AtomicInteger count = new AtomicInteger();

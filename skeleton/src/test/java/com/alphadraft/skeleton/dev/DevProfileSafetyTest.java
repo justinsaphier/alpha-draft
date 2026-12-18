@@ -12,12 +12,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.alphadraft.skeleton.auth.PasswordService;
 import com.alphadraft.skeleton.auth.TokenService;
 import com.alphadraft.skeleton.league.EmailNotifier;
-import com.alphadraft.skeleton.league.LeagueNotifications;
 import com.alphadraft.skeleton.league.Notifier;
 import com.alphadraft.skeleton.mail.EmailSender;
 import com.alphadraft.skeleton.model.DailyPrice;
 import com.alphadraft.skeleton.model.Role;
 import com.alphadraft.skeleton.model.User;
+import com.alphadraft.skeleton.notification.NotificationCenter;
 import com.alphadraft.skeleton.price.ClosingPriceProvider;
 import com.alphadraft.skeleton.price.EndOfDayPriceJob;
 import com.alphadraft.skeleton.price.TwelveDataClosingPriceProvider;
@@ -106,7 +106,7 @@ class DevProfileSafetyTest {
         assertInstanceOf(DevLogNotifier.class,
                 ReflectionTestUtils.getField(context.getBean(PasswordService.class), "notifier"));
         assertInstanceOf(DevLogNotifier.class,
-                ReflectionTestUtils.getField(context.getBean(LeagueNotifications.class), "notifier"));
+                ReflectionTestUtils.getField(context.getBean(NotificationCenter.class), "notifier"));
     }
 
     @Test
