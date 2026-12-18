@@ -7,6 +7,9 @@ import '../styles/live.css';
 // not the colour, and nothing is announced when it changes.
 export default function LiveBadge({ className = '' }) {
   const badge = badgeState(useLiveStatus());
+  if (!badge) {
+    return null;
+  }
   return (
     <span className={`live-badge live-badge--${badge.state} ${className}`.trim()} title={badge.title}>
       <span className="live-badge__dot" aria-hidden="true" />

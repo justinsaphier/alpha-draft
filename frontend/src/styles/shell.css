@@ -322,6 +322,9 @@
 }
 
 .switcher__kicker {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--muted);
   font-family: var(--mono);
   font-size: 0.62rem;
