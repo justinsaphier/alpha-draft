@@ -995,3 +995,32 @@ body.has-sheet {
     display: none;
   }
 }
+
+/* A count on a tab or menu item (trade offers waiting) ------------------------------------------ */
+
+.count-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.trade-tab .count-badge {
+  margin-left: 0;
+}
+
+.tabbar__item .count-badge {
+  position: absolute;
+  top: 4px;
+  left: calc(50% + 6px);
+  margin: 0;
+}

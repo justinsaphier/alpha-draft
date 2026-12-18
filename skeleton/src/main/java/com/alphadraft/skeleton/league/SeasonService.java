@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,18 +43,20 @@ public class SeasonService {
     private final LeagueNotifications notifications;
     private final CallService calls;
     private final CallPickRepository callPicks;
-    private final DraftPickRepository draftPicks;
+    private final RosterService rosters;
     private final PriceSnapshotRepository snapshots;
     private final DailyPriceRepository prices;
     private final StockRepository stocks;
     private final TeamRepository teams;
     private final TrophyRepository trophies;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     public SeasonService(LeagueService league, LeagueNotifications notifications, CallService calls,
-                         CallPickRepository callPicks, DraftPickRepository draftPicks,
+                         CallPickRepository callPicks, RosterService rosters,
                          PriceSnapshotRepository snapshots, DailyPriceRepository prices, StockRepository stocks,
-                         TeamRepository teams, TrophyRepository trophies, Clock clock) {
+                         TeamRepository teams, TrophyRepository trophies, Clock clock,
+                         ApplicationEventPublisher events) {
         this.teams = teams;
         this.trophies = trophies;
         this.clock = clock;
@@ -61,7 +64,8 @@ public class SeasonService {
         this.notifications = notifications;
         this.calls = calls;
         this.callPicks = callPicks;
-        this.draftPicks = draftPicks;
+        this.rosters = rosters;
+        this.events = events;
         this.snapshots = snapshots;
         this.prices = prices;
         this.stocks = stocks;
@@ -69,16 +73,18 @@ public class SeasonService {
 
     @Transactional
     public void startSeason(int leagueId) {
-        League current = league.league(leagueId);
+        League current = rosters.lock(leagueId);
         LeagueService.requireStatus(current, LeagueStatus.PRESEASON, "The season can start once the draft is over.");
         if (current.getFirstMonth() == null) {
             throw new LeagueException(HttpStatus.CONFLICT, "Set the first month of the season before starting it.");
         }
         LeagueService.parseMonth(current.getFirstMonth());
+        rosters.storeDraftedRosters(leagueId);
+        events.publishEvent(new MonthClosing(leagueId));
         current.setStatus(LeagueStatus.IN_SEASON);
         current.setCurrentMonth(0);
         Map<Integer, DailyPrice> latest = latestByStockId();
-        for (RosterStock stock : rosterStocks(leagueId)) {
+        for (RosterStock stock : scoredStocks(current, 0)) {
             PriceSnapshot start = snapshots.findByLeagueIdAndStockIdAndMonthIndex(leagueId, stock.stockId(), -1)
                     .orElseGet(() -> new PriceSnapshot(leagueId, stock.stockId(), stock.ticker(), -1, null));
             DailyPrice price = latest.get(stock.stockId());
@@ -91,15 +97,22 @@ public class SeasonService {
         league.log(leagueId, "SEASON", "Season started. " + CallService.label(current, 0) + " is live.");
     }
 
-    // Closes the live month: stores each drafted stock's month-end price, scores it, and opens the next month.
+    // Closes the live month: stores each roster stock's month-end price, scores it, and opens the next
+    // month. A stock joining a roster next month needs that price too: it is where its month starts.
     @Transactional
     public void finalizeMonth(int leagueId) {
-        League current = league.league(leagueId);
+        int asked = league.league(leagueId).getCurrentMonth();
+        League current = rosters.lock(leagueId);
         LeagueService.requireStatus(current, LeagueStatus.IN_SEASON, "No month is live.");
         int month = current.getCurrentMonth();
+        if (month != asked) {
+            // Someone else closed the month while this request waited; closing again would skip one.
+            throw new LeagueException(HttpStatus.CONFLICT, CallService.label(current, asked) + " has just been closed.");
+        }
+        events.publishEvent(new MonthClosing(leagueId));
         Map<Integer, DailyPrice> latest = latestByStockId();
         List<String> missing = new ArrayList<>();
-        for (RosterStock stock : rosterStocks(leagueId)) {
+        for (RosterStock stock : scoredStocks(current, month)) {
             PriceSnapshot snap = snapshots.findByLeagueIdAndStockIdAndMonthIndex(leagueId, stock.stockId(), month)
                     .orElseGet(() -> new PriceSnapshot(leagueId, stock.stockId(), stock.ticker(), month, null));
             if (snap.effective() == null) {
@@ -161,11 +174,11 @@ public class SeasonService {
         }
     }
 
-    // Closes the live month by itself once it has ended and every drafted stock has a recent price.
+    // Closes the live month by itself once it has ended and every stock it needs has a recent price.
     // Returns false (and changes nothing) while prices are missing or stale, so the next run tries again.
     @Transactional
     public boolean finalizeIfDue(int leagueId, LocalDate today) {
-        League current = league.league(leagueId);
+        League current = rosters.lock(leagueId);
         if (current.getStatus() != LeagueStatus.IN_SEASON) {
             return false;
         }
@@ -175,7 +188,7 @@ public class SeasonService {
         }
         LocalDate fresh = live.atEndOfMonth().minusDays(3);
         Map<Integer, DailyPrice> latest = latestByStockId();
-        for (RosterStock stock : rosterStocks(leagueId)) {
+        for (RosterStock stock : scoredStocks(current, current.getCurrentMonth())) {
             DailyPrice price = latest.get(stock.stockId());
             if (price == null || price.getTradeDate().isBefore(fresh)) {
                 log.warn("{}: month not closed automatically: {} has no current price yet", current.getName(), stock.ticker());
@@ -196,7 +209,7 @@ public class SeasonService {
         Map<String, PriceSnapshot> index = snapshotIndex(leagueId);
         Map<Integer, DailyPrice> live = latestByStockId();
         Map<String, RosterStock> byTicker = new HashMap<>();
-        for (RosterStock stock : rosterStocksFor(teamId)) {
+        for (RosterStock stock : named(rosters.rosters(leagueId).teamAt(teamId, month))) {
             byTicker.put(stock.ticker(), stock);
         }
         List<LiveRow> rows = new ArrayList<>();
@@ -236,7 +249,7 @@ public class SeasonService {
         }
     }
 
-    // Enters an admin's correction for a drafted stock's price in a month that has started.
+    // Enters an admin's correction for a roster stock's price in a month that has started.
     @Transactional
     public void overridePrice(int leagueId, String ticker, int month, BigDecimal close) {
         League current = league.league(leagueId);
@@ -297,21 +310,20 @@ public class SeasonService {
         boolean inSeason = current.getStatus() == LeagueStatus.IN_SEASON;
         Map<Integer, DailyPrice> live = inSeason ? latestByStockId() : Map.of();
         List<Team> seated = league.seatedTeams(leagueId);
-        Map<Long, Map<String, Integer>> rosters = rosterStockIdsByTeam(leagueId);
+        LeagueRosters held = rosters.rosters(leagueId);
         Map<Long, Map<Integer, List<CallPick>>> calls = callPicksByTeamAndMonth(seated);
 
         List<StandingRow> rows = new ArrayList<>();
         for (Team team : seated) {
-            Map<String, Integer> roster = rosters.getOrDefault(team.getId(), Map.of());
             Map<Integer, List<CallPick>> teamCalls = calls.getOrDefault(team.getId(), Map.of());
             List<Double> monthly = new ArrayList<>();
             for (int m = 0; m < finalized; m++) {
-                monthly.add(points(roster, teamCalls.getOrDefault(m, List.of()), m, snapshotIndex, null));
+                monthly.add(points(held.stockIdsAt(team.getId(), m), teamCalls.getOrDefault(m, List.of()), m, snapshotIndex, null));
             }
             Double liveTotal = null;
             if (inSeason) {
                 int month = current.getCurrentMonth();
-                liveTotal = points(roster, teamCalls.getOrDefault(month, List.of()), month, snapshotIndex, live);
+                liveTotal = points(held.stockIdsAt(team.getId(), month), teamCalls.getOrDefault(month, List.of()), month, snapshotIndex, live);
             }
             double total = monthly.stream().mapToDouble(Double::doubleValue).sum();
             double best = monthly.isEmpty() ? 0 : monthly.stream().mapToDouble(Double::doubleValue).max().orElse(0);
@@ -326,7 +338,7 @@ public class SeasonService {
         return ranked;
     }
 
-    // The price table for the admin: each drafted stock's starting price and month-end prices.
+    // The price table for the admin: every stock that has been on a roster, its starting price and month-end prices.
     public List<PriceRow> priceTable(int leagueId) {
         League current = league.league(leagueId);
         Map<String, PriceSnapshot> index = snapshotIndex(leagueId);
@@ -346,10 +358,11 @@ public class SeasonService {
         return rows;
     }
 
-    // Drafted stocks with no price from the feed yet.
+    // Stocks the live or next month needs that have no price from the feed yet.
     public List<String> missingPrices(int leagueId) {
+        League current = league.league(leagueId);
         Map<Integer, DailyPrice> latest = latestByStockId();
-        return rosterStocks(leagueId).stream().filter(s -> !latest.containsKey(s.stockId())).map(RosterStock::ticker).toList();
+        return scoredStocks(current, RosterService.liveMonth(current)).stream().filter(s -> !latest.containsKey(s.stockId())).map(RosterStock::ticker).toList();
     }
 
     public record PriceCell(BigDecimal price, boolean manual) {
@@ -360,7 +373,7 @@ public class SeasonService {
 
     // Points a team scored in month m from its calls that month: finished months use the month-end
     // prices; the live month (when livePrices is given) uses today's price against the start of the
-    // month. roster maps each of the team's tickers to its stock id.
+    // month. roster maps the tickers the team held that month to their stock ids.
     private double points(Map<String, Integer> roster, List<CallPick> monthCalls, int month,
                           Map<String, PriceSnapshot> snapshotIndex, Map<Integer, DailyPrice> livePrices) {
         double total = 0;
@@ -386,18 +399,6 @@ public class SeasonService {
             total += Scoring.points(ret, pick.getDirection(), pick.isLevered());
         }
         return total;
-    }
-
-    // Each team's drafted tickers and their stock ids, from one query over the league's draft board.
-    private Map<Long, Map<String, Integer>> rosterStockIdsByTeam(int leagueId) {
-        Map<Long, Map<String, Integer>> rosters = new HashMap<>();
-        for (DraftPick pick : draftPicks.findByLeagueIdOrderByOverallAsc(leagueId)) {
-            if (pick.getStockId() != null) {
-                rosters.computeIfAbsent(pick.getTeamId(), team -> new LinkedHashMap<>())
-                        .put(pick.getTicker(), pick.getStockId());
-            }
-        }
-        return rosters;
     }
 
     // Every call of these teams, by team and month. Ticker order fixes the order points are added in,
@@ -438,29 +439,30 @@ public class SeasonService {
     public record RosterStock(int stockId, String ticker, String name) {
     }
 
-    // Every stock drafted in the league, once each.
+    // Every stock that has been on a roster in the league, once each.
     private List<RosterStock> rosterStocks(int leagueId) {
-        Map<Integer, RosterStock> out = new LinkedHashMap<>();
-        Map<Integer, String> names = namesById();
-        for (DraftPick pick : draftPicks.findByLeagueIdOrderByOverallAsc(leagueId)) {
-            if (pick.getStockId() != null) {
-                out.putIfAbsent(pick.getStockId(), new RosterStock(pick.getStockId(), pick.getTicker(),
-                        names.getOrDefault(pick.getStockId(), pick.getTicker())));
-            }
-        }
-        return new ArrayList<>(out.values());
+        return named(rosters.rosters(leagueId).all());
     }
 
-    private List<RosterStock> rosterStocksFor(long teamId) {
-        List<RosterStock> out = new ArrayList<>();
-        Map<Integer, String> names = namesById();
-        for (DraftPick pick : draftPicks.findByTeamIdOrderByOverallAsc(teamId)) {
-            if (pick.getStockId() != null) {
-                out.add(new RosterStock(pick.getStockId(), pick.getTicker(),
-                        names.getOrDefault(pick.getStockId(), pick.getTicker())));
-            }
+    // The stocks whose price at the end of this month matters: those on a roster during it, and those
+    // joining one for the month after, which start from that price.
+    private List<RosterStock> scoredStocks(League current, int month) {
+        LeagueRosters held = rosters.rosters(current.getId());
+        List<RosterSlot> slots = new ArrayList<>(held.at(month));
+        if (month + 1 < current.getSeasonMonths()) {
+            slots.addAll(held.at(month + 1));
         }
-        return out;
+        return named(slots);
+    }
+
+    private List<RosterStock> named(List<RosterSlot> slots) {
+        Map<Integer, RosterStock> out = new LinkedHashMap<>();
+        Map<Integer, String> names = namesById();
+        for (RosterSlot slot : slots) {
+            out.putIfAbsent(slot.getStockId(), new RosterStock(slot.getStockId(), slot.getTicker(),
+                    names.getOrDefault(slot.getStockId(), slot.getTicker())));
+        }
+        return new ArrayList<>(out.values());
     }
 
     private Map<Integer, String> namesById() {
@@ -476,6 +478,6 @@ public class SeasonService {
         return rosterStocks(leagueId).stream()
                 .filter(s -> s.ticker().equalsIgnoreCase(wanted))
                 .findFirst()
-                .orElseThrow(() -> new LeagueException(HttpStatus.BAD_REQUEST, wanted + " is not drafted, so it is not scored."));
+                .orElseThrow(() -> new LeagueException(HttpStatus.BAD_REQUEST, wanted + " is not on a roster, so it is not scored."));
     }
 }
