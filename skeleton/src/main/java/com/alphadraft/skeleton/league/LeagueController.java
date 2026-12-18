@@ -153,7 +153,7 @@ public class LeagueController {
     public List<OwnerRow> owners(@PathVariable int leagueId) {
         List<OwnerRow> rows = new ArrayList<>();
         Map<Long, Team> teams = teamIndex(leagueId);
-        for (DraftPick pick : draft.board(leagueId)) {
+        for (RosterSlot pick : calls.owners(leagueId)) {
             Team team = teams.get(pick.getTeamId());
             if (pick.getTicker() != null && team != null) {
                 rows.add(new OwnerRow(pick.getTicker(), pick.getTeamId(), team.getName(), team.getColor()));
@@ -258,7 +258,7 @@ public class LeagueController {
             latest.put(price.getStockId(), price.getClosePrice());
         }
         List<RosterSpot> out = new ArrayList<>();
-        for (DraftPick pick : calls.rosterPicks(teamId)) {
+        for (RosterSlot pick : calls.rosterPicks(teamId)) {
             Stock stock = byId.get(pick.getStockId());
             out.add(new RosterSpot(pick.getSpotId(), RosterSpots.labelFor(pick.getSpotId()), pick.getTicker(),
                     stock == null ? "" : stock.getName(), latest.get(pick.getStockId())));

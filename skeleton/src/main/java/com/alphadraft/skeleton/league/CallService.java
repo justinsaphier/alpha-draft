@@ -32,7 +32,7 @@ public class CallService {
     private final LeagueService league;
     private final CallSheetRepository sheets;
     private final CallPickRepository calls;
-    private final DraftPickRepository draftPicks;
+    private final RosterService rosters;
     private final StockRepository stocks;
     private final DailyPriceRepository prices;
     private final PriceSnapshotRepository snapshots;
@@ -40,13 +40,13 @@ public class CallService {
     private final Random random;
 
     public CallService(LeagueService league, CallSheetRepository sheets, CallPickRepository calls,
-                       DraftPickRepository draftPicks, StockRepository stocks, DailyPriceRepository prices,
+                       RosterService rosters, StockRepository stocks, DailyPriceRepository prices,
                        PriceSnapshotRepository snapshots, Clock clock, Random random) {
         this.league = league;
         this.snapshots = snapshots;
         this.sheets = sheets;
         this.calls = calls;
-        this.draftPicks = draftPicks;
+        this.rosters = rosters;
         this.stocks = stocks;
         this.prices = prices;
         this.clock = clock;
@@ -69,9 +69,10 @@ public class CallService {
     @Transactional
     public void lockMonth(int leagueId, int month) {
         League current = league.league(leagueId);
+        LeagueRosters held = rosters.rosters(leagueId);
         for (Team team : league.seatedTeams(leagueId)) {
-            List<String> tickers = rosterTickers(team.getId());
-            CallSheet sheet = ensureSheet(team.getId(), month, tickers);
+            List<String> tickers = tickersOf(held, team.getId(), month);
+            CallSheet sheet = ensureSheet(team.getId(), month, held);
             if (team.isBot()) {
                 String levered = tickers.isEmpty() ? null : tickers.get(random.nextInt(tickers.size()));
                 applyPicks(team.getId(), month, randomCalls(tickers), levered);
@@ -89,12 +90,14 @@ public class CallService {
     @Transactional
     public CallSheetView save(int leagueId, String email, int month, Map<String, String> directions, String levered) {
         Team team = memberOrThrow(leagueId, email);
-        League current = league.league(leagueId);
+        // Held until the calls are saved, so a trade cannot change the roster in between.
+        League current = rosters.lock(leagueId);
         if (!isOpen(current, month)) {
             throw new LeagueException(HttpStatus.CONFLICT, "Calls for this month are not open.");
         }
-        List<String> tickers = rosterTickers(team.getId());
-        CallSheet sheet = ensureSheet(team.getId(), month, tickers);
+        LeagueRosters held = rosters.rosters(leagueId);
+        List<String> tickers = tickersOf(held, team.getId(), month);
+        CallSheet sheet = ensureSheet(team.getId(), month, held);
         if (sheet.isLocked()) {
             throw new LeagueException(HttpStatus.CONFLICT, "This month has started, so its calls are locked.");
         }
@@ -122,11 +125,11 @@ public class CallService {
     @Transactional
     public CallSheetView submit(int leagueId, String email, int month) {
         Team team = memberOrThrow(leagueId, email);
-        League current = league.league(leagueId);
+        League current = rosters.lock(leagueId);
         if (!isOpen(current, month)) {
             throw new LeagueException(HttpStatus.CONFLICT, "Calls for this month are not open.");
         }
-        CallSheet sheet = ensureSheet(team.getId(), month, rosterTickers(team.getId()));
+        CallSheet sheet = ensureSheet(team.getId(), month, rosters.rosters(leagueId));
         if (sheet.isLocked()) {
             throw new LeagueException(HttpStatus.CONFLICT, "This month has started, so its calls are locked.");
         }
@@ -164,15 +167,50 @@ public class CallService {
         return view(current, team, month, true);
     }
 
+    // The tickers on a team's roster this month (see RosterService for other months).
     public List<String> rosterTickers(long teamId) {
-        return rosterPicks(teamId).stream().map(DraftPick::getTicker).toList();
+        return rosterPicks(teamId).stream().map(RosterSlot::getTicker).toList();
     }
 
-    public List<DraftPick> rosterPicks(long teamId) {
-        return draftPicks.findByTeamIdOrderByOverallAsc(teamId).stream()
-                .filter(p -> p.getStockId() != null)
-                .sorted(Comparator.comparingInt(DraftPick::getSpotId))
-                .toList();
+    public List<RosterSlot> rosterPicks(long teamId) {
+        return rosters.current(teamId);
+    }
+
+    // Every owned stock in the league and who has it: this month's owner, or the new owner of a
+    // stock that was picked up and only counts from a later month.
+    public List<RosterSlot> owners(int leagueId) {
+        return rosters.owned(leagueId);
+    }
+
+    // Writes the team's sheet for the open month as it stands today, so a roster change can then
+    // move its calls across. Bots have no sheet until the month locks.
+    @Transactional
+    public void openSheet(League current, Team team, int month) {
+        if (!team.isBot() && isOpen(current, month)) {
+            ensureSheet(team.getId(), month, rosters.rosters(current.getId()));
+        }
+    }
+
+    // A roster spot changed hands: the incoming stock takes over the outgoing one's call, long or
+    // short and 2x, on a sheet that is still open. A sheet not written yet follows the spot by itself.
+    @Transactional
+    public void moveCall(long teamId, int month, String outTicker, String inTicker) {
+        Optional<CallSheet> sheet = sheets.findByTeamIdAndMonthIndex(teamId, month);
+        if (sheet.isEmpty()) {
+            return;
+        }
+        if (sheet.get().isLocked()) {
+            throw new IllegalStateException("Calls for month " + month + " are locked");
+        }
+        CallPick out = calls.findByTeamIdAndMonthIndex(teamId, month).stream()
+                .filter(pick -> pick.getTicker().equals(outTicker)).findFirst().orElse(null);
+        String direction = out == null ? LONG : out.getDirection();
+        boolean levered = out != null && out.isLevered();
+        if (out != null) {
+            calls.delete(out);
+            calls.flush();
+        }
+        calls.save(new CallPick(teamId, month, inTicker, direction, levered));
     }
 
     public List<CallPick> picksFor(long teamId, int month) {
@@ -201,25 +239,33 @@ public class CallService {
                 .orElseThrow(() -> new LeagueException(HttpStatus.FORBIDDEN, "Only league members can set calls."));
     }
 
+    private static List<String> tickersOf(LeagueRosters held, long teamId, int month) {
+        return held.teamAt(teamId, month).stream().map(RosterSlot::getTicker).toList();
+    }
+
     // Returns the team's sheet for the month, creating it if needed. A new sheet copies last month's
-    // calls, or starts with long on every stock when there is no earlier month.
-    private CallSheet ensureSheet(long teamId, int month, List<String> tickers) {
+    // calls, or starts with long on every stock when there is no earlier month. Calls belong to the
+    // roster spot: a stock that has just arrived takes the call of the one it replaced.
+    private CallSheet ensureSheet(long teamId, int month, LeagueRosters held) {
         Optional<CallSheet> existing = sheets.findByTeamIdAndMonthIndex(teamId, month);
         if (existing.isPresent()) {
             return existing.get();
         }
-        List<CallPick> previous = calls.findByTeamIdAndMonthIndex(teamId, month - 1);
+        Map<String, CallPick> previous = new HashMap<>();
+        for (CallPick pick : calls.findByTeamIdAndMonthIndex(teamId, month - 1)) {
+            previous.put(pick.getTicker(), pick);
+        }
+        Map<Integer, CallPick> previousBySpot = new HashMap<>();
+        for (RosterSlot slot : held.teamAt(teamId, month - 1)) {
+            previousBySpot.put(slot.getSpotId(), previous.get(slot.getTicker()));
+        }
         Map<String, String> dirs = new HashMap<>();
         String levered = null;
-        for (String ticker : tickers) {
-            dirs.put(ticker, LONG);
-        }
-        for (CallPick pick : previous) {
-            if (dirs.containsKey(pick.getTicker())) {
-                dirs.put(pick.getTicker(), pick.getDirection());
-                if (pick.isLevered()) {
-                    levered = pick.getTicker();
-                }
+        for (RosterSlot slot : held.teamAt(teamId, month)) {
+            CallPick before = previousBySpot.get(slot.getSpotId());
+            dirs.put(slot.getTicker(), before == null ? LONG : before.getDirection());
+            if (before != null && before.isLevered()) {
+                levered = slot.getTicker();
             }
         }
         applyPicks(teamId, month, dirs, levered);
