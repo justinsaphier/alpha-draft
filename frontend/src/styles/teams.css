@@ -674,7 +674,20 @@
   .call-results td,
   .team-roster th,
   .team-roster td {
-    padding: 10px 6px;
+    padding: 10px 4px;
+  }
+
+  /* Everything that matters fits 360px without scrolling sideways. */
+  .call-results .call-pill {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+
+  .team-roster .live-price {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0 6px;
   }
 
   .call-results th:first-child,
