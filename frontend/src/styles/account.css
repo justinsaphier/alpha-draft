@@ -208,6 +208,13 @@
   padding: 11px 18px;
 }
 
+/* Beside the pitch the sign-in card is already in view; stacked under it, players need a way down. */
+@media (min-width: 901px) {
+  .landing__actions .landing__signin {
+    display: none;
+  }
+}
+
 /* Profile -------------------------------------------------------------------------------------- */
 
 .player-avatar {

@@ -30,6 +30,13 @@ function Landing() {
 
   const choose = (intent) => setParams({ signup: intent }, { replace: true });
 
+  // Phones only, where the sign-in card is a long scroll away.
+  const goToSignIn = () => {
+    setParams({}, { replace: true });
+    card.current?.scrollIntoView?.({ block: 'start' });
+    card.current?.querySelector('input[type="email"]')?.focus({ preventScroll: true });
+  };
+
   return (
     <div className="landing">
       <section className="landing__pitch">
@@ -45,6 +52,9 @@ function Landing() {
           </button>
           <button type="button" className="button" onClick={() => choose('join')}>
             Join a league
+          </button>
+          <button type="button" className="button landing__signin" onClick={goToSignIn}>
+            I have an account
           </button>
           <Link className="text-link" to={paths.howToPlay()}>
             How to play
