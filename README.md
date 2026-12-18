@@ -108,7 +108,7 @@ Optional settings (environment variables, or `.env`):
 | :---- | :---- | :---- |
 | `JWT_EXPIRATION_MINUTES` | `43200` (30 days) | How long a sign-in lasts. The app swaps its token for a fresh one with `POST /auth/refresh` while it is open; changing or resetting a password signs out every older session. |
 | `TWELVE_DATA_API_KEY` | none | Closing prices. Without it the price refresh is skipped. |
-| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | none | League emails and password resets. Without `MAIL_HOST` they are written to the log. |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | none | League emails and password resets. Without `MAIL_HOST` nothing is sent; the log records each recipient and subject. |
 | `PRICE_CRON_TOKEN` | none | Turns on `/prices/scheduled` for the daily GitHub Actions refresh. |
 
 **What's implemented now:**
