@@ -12,7 +12,7 @@ import { PageSkeleton } from '../components/ui/Skeleton.jsx';
 import { firstFreeColor } from '../constants/teamColors.js';
 import { useLeagueList } from '../leagues/useLeagueList.js';
 import { paths } from '../routes/paths.js';
-import { rememberReturnTo } from '../routes/returnTo.js';
+import { clearReturnTo, peekReturnTo, rememberReturnTo } from '../routes/returnTo.js';
 import { joinByInvite, previewInvite } from '../services/inviteService.js';
 import '../styles/leagues.css';
 
@@ -25,11 +25,18 @@ function JoinLeaguePage() {
   const { isSignedIn, token } = useAuth();
   const { preview, error, reload } = usePreview(inviteCode, token);
 
-  useEffect(() => {
-    if (!isSignedIn) rememberReturnTo(pathname);
-  }, [isSignedIn, pathname]);
+  const isDead = error?.status === 404;
 
-  if (error?.status === 404) {
+  // A link that does not work is forgotten again, or signing in would lead back to it.
+  useEffect(() => {
+    if (isDead) {
+      if (peekReturnTo() === pathname) clearReturnTo();
+    } else if (!isSignedIn) {
+      rememberReturnTo(pathname);
+    }
+  }, [isDead, isSignedIn, pathname]);
+
+  if (isDead) {
     return (
       <EmptyState
         as="h1"

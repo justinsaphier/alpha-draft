@@ -7,10 +7,12 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.stereotype.Component;
 
 // Last closes and trailing returns of a set of stocks, from the stored daily closes.
@@ -27,6 +29,9 @@ public class RosterPrices {
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("MMM d", Locale.US);
     private static final int BOT_MONTHS = 3;
+    // How far back a close still counts as the last one. Keeps the read small however much history there is.
+    private static final int STALE_DAYS = 100;
+    private static final int MANY = 100;
 
     private final RosterPriceRepository prices;
     private final Clock clock;
@@ -87,10 +92,26 @@ public class RosterPrices {
         return Optional.of(new Momentum(returns, period));
     }
 
+    // Each stock's last close on or shortly before a day. Stocks without one are left out.
     private Map<Integer, DailyPrice> closesOn(Collection<Integer> stockIds, LocalDate day) {
         Map<Integer, DailyPrice> out = new HashMap<>();
-        if (!stockIds.isEmpty()) {
-            prices.closesOn(stockIds, day).forEach(price -> out.put(price.getStockId(), price));
+        if (stockIds.isEmpty()) {
+            return out;
+        }
+        boolean many = stockIds.size() > MANY;
+        Set<Integer> wanted = new HashSet<>(stockIds);
+        LocalDate from = day.minusDays(STALE_DAYS);
+        Map<Integer, LocalDate> days = new HashMap<>();
+        for (Object[] row : many ? prices.lastDaysOfAll(from, day) : prices.lastDays(stockIds, from, day)) {
+            if (wanted.contains((Integer) row[0])) {
+                days.put((Integer) row[0], (LocalDate) row[1]);
+            }
+        }
+        if (!days.isEmpty()) {
+            Set<LocalDate> dates = new HashSet<>(days.values());
+            (many ? prices.allClosesOn(dates) : prices.closesOn(stockIds, dates)).stream()
+                    .filter(price -> price.getTradeDate().equals(days.get(price.getStockId())))
+                    .forEach(price -> out.put(price.getStockId(), price));
         }
         return out;
     }

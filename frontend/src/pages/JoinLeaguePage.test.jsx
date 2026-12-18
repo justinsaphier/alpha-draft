@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LeaguesContext } from '../leagues/context.js';
 import { ApiError } from '../services/apiError.js';
+import { peekReturnTo } from '../routes/returnTo.js';
 import { joinByInvite, previewInvite } from '../services/inviteService.js';
 import { renderWithRouter } from '../test/renderWithRouter.jsx';
 import JoinLeaguePage from './JoinLeaguePage.jsx';
@@ -87,6 +88,7 @@ describe('JoinLeaguePage', () => {
     previewInvite.mockRejectedValue(new ApiError(404, 'No such invite.'));
     renderPage();
     expect(await screen.findByRole('heading', { name: 'This invite link doesn’t work' })).toBeInTheDocument();
+    await waitFor(() => expect(peekReturnTo()).toBeNull()); // so signing in does not come back here
   });
 
   it('can try again after a failure', async () => {
