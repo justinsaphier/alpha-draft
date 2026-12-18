@@ -61,14 +61,55 @@ Price data comes from **Twelve Data** (`/quote`, free tier: 8 calls a minute, so
 
 The two-role split is a real authentication requirement, not just a feature: Admin's job didn't disappear when pricing became API-driven — it shifted from manual data entry to managing the pool, triggering ingestion, and handling exceptions.
 
-## Running Locally
+## Run it locally in two minutes
 
-**Backend** (Spring Boot + JPA on Supabase PostgreSQL):
+You need Java 17 and Node.js. No `.env`, database or API key: dev mode runs offline on its own database with demo data.
+
+1. **Backend**, from `skeleton/`:
+   ```
+   ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+   ```
+   Windows PowerShell: `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"`. It serves http://localhost:8080. The first start takes about 20 seconds longer while it builds the demo data, and prints the accounts when it is done.
+2. **Frontend**, from `frontend/`: `npm install && npm run dev`, then open http://localhost:5173.
+
+Every demo account's password is `alphadraft`:
+
+| Account | Who | Try |
+| :---- | :---- | :---- |
+| `admin@alphadraft.test` | League Office (admin) | Accept Emery's request in Rookie Open, start drafts and seasons, correct prices |
+| `alex@alphadraft.test` | Alex Rivera | The main test account: on the clock in Draft Night, owes next month's calls in Wall Street Showdown, can join Rookie Open |
+| `blake@alphadraft.test`, `casey@alphadraft.test`, `dana@alphadraft.test`, `emery@alphadraft.test`, `finley@alphadraft.test`, `gray@alphadraft.test` | Blake Chen, Casey Morgan, Dana Okafor, Emery Brooks, Finley Park, Gray Nakamura | Other players' views; Casey holds a trophy |
+
+| Demo league | Phase | What it shows |
+| :---- | :---- | :---- |
+| Rookie Open | Sign-ups | Three players in, seats open, Emery's request waiting for the admin, the draft about a day away |
+| Draft Night | Draft | Round 2 under way and Alex on the clock with an hour to pick (if the hour runs out the app picks for him and the clock moves on, as it would for anyone) |
+| Wall Street Showdown | Season | A six-month season three months in: scored months, live scores for this month, calls for next month sent by everyone but Alex |
+| Founders Cup | Complete | A finished three-month season with standings and Casey's trophy |
+
+How dev mode works:
+
+- **Its own database.** An H2 file under `skeleton/.dev-data/` (git-ignored), in PostgreSQL mode. To start again from scratch, stop the backend and delete that folder, or start once with `-Dspring-boot.run.arguments=--app.dev.reset=true` added to the command (in PowerShell, in double quotes like the profile). The demo leagues are dated from the day they were built, so a reset gives fresh dates.
+- **Simulated prices.** Every stock follows a repeatable random walk, one close per weekday (no holidays) after 4 PM New York time. The admin's price refresh, the weekday 4:30 PM price job, live scores and price history all work offline. When the backend starts after a few days off, it fills in the missing days and closes any month that ended meanwhile.
+- **No outside services, even if `skeleton/.env` exists.** The dev profile overrides every setting `.env` feeds, refuses to start on anything but H2, cannot call Twelve Data and writes emails to the backend log instead of sending them (password-reset links included, so you can follow them).
+- **Any local port** may call the API (`app.cors.allowed-origin-patterns`), so a second frontend on 5174 works too.
+- Settings live in `skeleton/src/main/resources/application-dev.properties`; the demo data in `skeleton/src/main/java/com/alphadraft/skeleton/dev/` (`DemoDataSeeder` has one method per league, `DemoSteps` the actions to build new ones, `DemoCast` the players).
+
+### Production setup
+
+The deployed app runs on Supabase PostgreSQL with real prices and email. To run that setup locally:
 
 1. `cd skeleton`, copy `.env.example` to `.env`, and fill in the Supabase **Session pooler** connection (Supabase → Connect), a `JWT_SECRET`, and an `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
-2. `./mvnw spring-boot:run` (Windows PowerShell: `.\mvnw.cmd spring-boot:run`). The app reads `.env` itself, creates or updates the `users`, `stocks` and `stock_audit_log` tables, seeds every S&P 500 stock (from `skeleton/src/main/resources/starter-stocks.txt`) into an empty table, and creates the admin account. It runs on http://localhost:8080.
+2. `./mvnw spring-boot:run` (Windows PowerShell: `.\mvnw.cmd spring-boot:run`), with no profile. The app reads `.env` itself, creates or updates its tables, seeds every S&P 500 stock (from `skeleton/src/main/resources/starter-stocks.txt`) into an empty table, and creates the admin account. It runs on http://localhost:8080.
 
-**Frontend:** `cd frontend`, then `npm install` and `npm run dev`, and open http://localhost:5173.
+Optional settings (environment variables, or `.env`):
+
+| Variable | Default | Meaning |
+| :---- | :---- | :---- |
+| `JWT_EXPIRATION_MINUTES` | `43200` (30 days) | How long a sign-in lasts. The app swaps its token for a fresh one with `POST /auth/refresh` while it is open; changing or resetting a password signs out every older session. |
+| `TWELVE_DATA_API_KEY` | none | Closing prices. Without it the price refresh is skipped. |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | none | League emails and password resets. Without `MAIL_HOST` nothing is sent; the log records each recipient and subject. |
+| `PRICE_CRON_TOKEN` | none | Turns on `/prices/scheduled` for the daily GitHub Actions refresh. |
 
 **What's implemented now:**
 
@@ -186,12 +227,12 @@ A few rules the team should settle explicitly before they come up mid-sprint:
 
 ## Running the league
 
-Backend (`skeleton/`): `.\mvnw.cmd spring-boot:run` (reads `skeleton/.env`). Frontend (`frontend/`): `npm install` then `npm run dev` (http://localhost:5173).
+Start the backend and frontend as in [Run it locally in two minutes](#run-it-locally-in-two-minutes); the demo leagues show every step below already under way.
 
 1. **Players** create an account, then ask to join with a team name.
 2. **Admin** (Admin tab) accepts each request. The league size (6–10) decides how many bot teams fill the rest.
 3. **Admin** sets the draft day and time, or starts the draft by hand. The draft also starts on its own at the set time. Bots pick on their turns; players pick in the Draft room.
-4. **Admin** sets the season's first month (for example `2026-12`) and starts the season. The season is a full quarter: three months.
+4. **Admin** sets the season's first month (for example `2026-12`) and starts the season. A season runs 1 to 12 months (three unless the admin changes it).
 5. Each month, players set long or short on every roster stock and one 2x pick, then submit. Calls lock when the month starts; a player who does not submit carries over last month's calls. Bots submit random calls.
 6. **Admin** refreshes closing prices and finalizes each month once every drafted stock has a price. A price can be corrected by hand; corrections are recorded in the audit log.
 

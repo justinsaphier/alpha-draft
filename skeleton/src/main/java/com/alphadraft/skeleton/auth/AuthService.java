@@ -3,6 +3,9 @@ package com.alphadraft.skeleton.auth;
 import com.alphadraft.skeleton.model.Role;
 import com.alphadraft.skeleton.model.User;
 import com.alphadraft.skeleton.repository.UserRepository;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
+import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -46,8 +49,30 @@ public class AuthService {
         return respond(user);
     }
 
-    private AuthResponse respond(User user) {
-        return new AuthResponse(tokens.issue(user), user.getEmail(), user.getRole());
+    // Swaps a still-valid token for a fresh one. The account is read again, so the new token carries
+    // the role as it is now. The filter has already checked the token; this checks again against the
+    // database directly, so the rule holds wherever refresh is called from.
+    public AuthResponse refresh(String token) {
+        Claims claims;
+        try {
+            claims = tokens.parse(token == null ? "" : token);
+        } catch (JwtException | IllegalArgumentException e) {
+            throw new SessionExpiredException();
+        }
+        if (claims.getSubject() == null) {
+            throw new SessionExpiredException();
+        }
+        User user = users.findByEmail(claims.getSubject()).orElseThrow(SessionExpiredException::new);
+        Date issued = claims.getIssuedAt();
+        if (!user.acceptsTokenIssuedAt(issued == null ? null : issued.toInstant())) {
+            throw new SessionExpiredException();
+        }
+        return respond(user);
+    }
+
+    // A fresh token for an account, e.g. right after its password changed (which retires older tokens).
+    public AuthResponse respond(User user) {
+        return new AuthResponse(tokens.issue(user), user.getEmail(), user.getRole(), user.getId());
     }
 
     private Map<String, String> validateSignUp(AuthRequest request) {

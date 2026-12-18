@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -95,16 +96,32 @@ public class LeagueController {
         this.trophies = trophies;
     }
 
+    // The player's teams, the seated players and the trophies are each read once for the whole list,
+    // not once per league.
     @GetMapping
     public List<LeagueCard> leagues(Principal principal) {
+        Map<Integer, Team> mine = new HashMap<>();
+        for (Team team : league.teamsOwnedBy(principal.getName())) {
+            mine.putIfAbsent(team.getLeagueId(), team);
+        }
+        Map<Integer, Integer> accepted = new HashMap<>();
+        for (Team team : league.seatedTeamsInEveryLeague()) {
+            if (!team.isBot()) {
+                accepted.merge(team.getLeagueId(), 1, Integer::sum);
+            }
+        }
+        Map<Integer, String> trophyWinners = new HashMap<>();
+        for (Trophy trophy : trophies.findAll()) {
+            trophyWinners.put(trophy.getLeagueId(), trophy.getTeamName());
+        }
         List<LeagueCard> cards = new ArrayList<>();
         for (League current : league.all()) {
-            Team mine = league.teamOf(current.getId(), principal.getName()).orElse(null);
-            int accepted = (int) league.seatedTeams(current.getId()).stream().filter(t -> !t.isBot()).count();
+            Team team = mine.get(current.getId());
             cards.add(new LeagueCard(current.getId(), current.getName(), current.getStatus(), current.getLeagueSize(),
-                    current.getSeasonMonths(), current.getFirstMonth(), current.getCurrentMonth(), accepted,
-                    mine == null ? null : mine.getStatus().name(), mine == null ? null : mine.getName(),
-                    champion(current)));
+                    current.getSeasonMonths(), current.getFirstMonth(), current.getCurrentMonth(),
+                    accepted.getOrDefault(current.getId(), 0),
+                    team == null ? null : team.getStatus().name(), team == null ? null : team.getName(),
+                    champion(current, trophyWinners.get(current.getId()))));
         }
         return cards;
     }
@@ -187,9 +204,18 @@ public class LeagueController {
         if (current.getStatus() != LeagueStatus.COMPLETE) {
             return null;
         }
-        return trophies.findByLeagueId(current.getId()).map(Trophy::getTeamName)
-                .orElseGet(() -> season.standings(current.getId()).stream().findFirst()
-                        .map(SeasonService.StandingRow::name).orElse(null));
+        return champion(current, trophies.findByLeagueId(current.getId()).map(Trophy::getTeamName).orElse(null));
+    }
+
+    // The trophy winner, or the top of the table when a bot won (no trophy).
+    private String champion(League current, String trophyWinner) {
+        if (current.getStatus() != LeagueStatus.COMPLETE) {
+            return null;
+        }
+        if (trophyWinner != null) {
+            return trophyWinner;
+        }
+        return season.standings(current.getId()).stream().findFirst().map(SeasonService.StandingRow::name).orElse(null);
     }
 
     private Summary buildSummary(int leagueId, String email) {
@@ -205,11 +231,12 @@ public class LeagueController {
             }
         }
         List<Team> seated = league.seatedTeams(leagueId);
+        // Every owner's user id in one query.
         Map<String, Long> userIds = new HashMap<>();
-        for (Team team : seated) {
-            if (team.getOwnerEmail() != null) {
-                users.findByEmail(team.getOwnerEmail()).map(User::getId)
-                        .ifPresent(id -> userIds.put(team.getOwnerEmail(), id));
+        List<String> owners = seated.stream().map(Team::getOwnerEmail).filter(Objects::nonNull).toList();
+        if (!owners.isEmpty()) {
+            for (User user : users.findByEmailIn(owners)) {
+                userIds.put(user.getEmail(), user.getId());
             }
         }
         List<TeamRow> teams = new ArrayList<>();

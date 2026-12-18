@@ -64,6 +64,11 @@ public class LeagueService {
         return teams.findByLeagueIdAndStatusIn(leagueId, List.of(TeamStatus.ACCEPTED, TeamStatus.BOT));
     }
 
+    // The seated teams of every league, in one query.
+    public List<Team> seatedTeamsInEveryLeague() {
+        return teams.findByStatusIn(List.of(TeamStatus.ACCEPTED, TeamStatus.BOT));
+    }
+
     public List<LeagueAudit> recentAudit(int leagueId) {
         return audit.findTop50ByLeagueIdOrderByAtDesc(leagueId);
     }

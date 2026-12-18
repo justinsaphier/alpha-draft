@@ -288,21 +288,30 @@ public class SeasonService {
         };
     }
 
+    // Loads the rosters, calls and prices once for the whole league (five queries), rather than per
+    // team and month.
     public List<StandingRow> standings(int leagueId) {
         League current = league.league(leagueId);
         int finalized = finalizedMonths(current);
         Map<String, PriceSnapshot> snapshotIndex = snapshotIndex(leagueId);
-        Map<Integer, DailyPrice> live = latestByStockId();
+        boolean inSeason = current.getStatus() == LeagueStatus.IN_SEASON;
+        Map<Integer, DailyPrice> live = inSeason ? latestByStockId() : Map.of();
+        List<Team> seated = league.seatedTeams(leagueId);
+        Map<Long, Map<String, Integer>> rosters = rosterStockIdsByTeam(leagueId);
+        Map<Long, Map<Integer, List<CallPick>>> calls = callPicksByTeamAndMonth(seated);
 
         List<StandingRow> rows = new ArrayList<>();
-        for (Team team : league.seatedTeams(leagueId)) {
+        for (Team team : seated) {
+            Map<String, Integer> roster = rosters.getOrDefault(team.getId(), Map.of());
+            Map<Integer, List<CallPick>> teamCalls = calls.getOrDefault(team.getId(), Map.of());
             List<Double> monthly = new ArrayList<>();
             for (int m = 0; m < finalized; m++) {
-                monthly.add(points(team.getId(), m, snapshotIndex, null));
+                monthly.add(points(roster, teamCalls.getOrDefault(m, List.of()), m, snapshotIndex, null));
             }
             Double liveTotal = null;
-            if (current.getStatus() == LeagueStatus.IN_SEASON) {
-                liveTotal = points(team.getId(), current.getCurrentMonth(), snapshotIndex, live);
+            if (inSeason) {
+                int month = current.getCurrentMonth();
+                liveTotal = points(roster, teamCalls.getOrDefault(month, List.of()), month, snapshotIndex, live);
             }
             double total = monthly.stream().mapToDouble(Double::doubleValue).sum();
             double best = monthly.isEmpty() ? 0 : monthly.stream().mapToDouble(Double::doubleValue).max().orElse(0);
@@ -349,27 +358,25 @@ public class SeasonService {
     public record PriceRow(String ticker, String name, BigDecimal livePrice, Map<Integer, PriceCell> months) {
     }
 
-    // Points a team scored in month m: finished months use the month-end prices; the live month
-    // (when livePrices is given) uses today's price against the start of the month.
-    private double points(long teamId, int month, Map<String, PriceSnapshot> snapshotIndex, Map<Integer, DailyPrice> livePrices) {
-        Map<String, RosterStock> byTicker = new LinkedHashMap<>();
-        for (RosterStock stock : rosterStocksFor(teamId)) {
-            byTicker.put(stock.ticker(), stock);
-        }
+    // Points a team scored in month m from its calls that month: finished months use the month-end
+    // prices; the live month (when livePrices is given) uses today's price against the start of the
+    // month. roster maps each of the team's tickers to its stock id.
+    private double points(Map<String, Integer> roster, List<CallPick> monthCalls, int month,
+                          Map<String, PriceSnapshot> snapshotIndex, Map<Integer, DailyPrice> livePrices) {
         double total = 0;
-        for (CallPick pick : callPicks.findByTeamIdAndMonthIndex(teamId, month)) {
-            RosterStock stock = byTicker.get(pick.getTicker());
-            if (stock == null) {
+        for (CallPick pick : monthCalls) {
+            Integer stockId = roster.get(pick.getTicker());
+            if (stockId == null) {
                 continue;
             }
-            PriceSnapshot start = snapshotIndex.get(key(stock.stockId(), month - 1));
+            PriceSnapshot start = snapshotIndex.get(key(stockId, month - 1));
             BigDecimal startPrice = start == null ? null : start.effective();
             BigDecimal endPrice;
             if (livePrices != null) {
-                DailyPrice live = livePrices.get(stock.stockId());
+                DailyPrice live = livePrices.get(stockId);
                 endPrice = live == null ? null : live.getClosePrice();
             } else {
-                PriceSnapshot end = snapshotIndex.get(key(stock.stockId(), month));
+                PriceSnapshot end = snapshotIndex.get(key(stockId, month));
                 endPrice = end == null ? null : end.effective();
             }
             if (startPrice == null || endPrice == null || startPrice.signum() == 0) {
@@ -379,6 +386,33 @@ public class SeasonService {
             total += Scoring.points(ret, pick.getDirection(), pick.isLevered());
         }
         return total;
+    }
+
+    // Each team's drafted tickers and their stock ids, from one query over the league's draft board.
+    private Map<Long, Map<String, Integer>> rosterStockIdsByTeam(int leagueId) {
+        Map<Long, Map<String, Integer>> rosters = new HashMap<>();
+        for (DraftPick pick : draftPicks.findByLeagueIdOrderByOverallAsc(leagueId)) {
+            if (pick.getStockId() != null) {
+                rosters.computeIfAbsent(pick.getTeamId(), team -> new LinkedHashMap<>())
+                        .put(pick.getTicker(), pick.getStockId());
+            }
+        }
+        return rosters;
+    }
+
+    // Every call of these teams, by team and month. Ticker order fixes the order points are added in,
+    // so a score cannot change in its last decimal place from one request to the next.
+    private Map<Long, Map<Integer, List<CallPick>>> callPicksByTeamAndMonth(List<Team> teams) {
+        Map<Long, Map<Integer, List<CallPick>>> calls = new HashMap<>();
+        if (teams.isEmpty()) {
+            return calls;
+        }
+        for (CallPick pick : callPicks.findByTeamIdInOrderByTickerAsc(teams.stream().map(Team::getId).toList())) {
+            calls.computeIfAbsent(pick.getTeamId(), team -> new HashMap<>())
+                    .computeIfAbsent(pick.getMonthIndex(), month -> new ArrayList<>())
+                    .add(pick);
+        }
+        return calls;
     }
 
     private Map<String, PriceSnapshot> snapshotIndex(int leagueId) {

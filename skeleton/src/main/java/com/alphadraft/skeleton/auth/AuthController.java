@@ -1,11 +1,13 @@
 package com.alphadraft.skeleton.auth;
 
 import java.util.Map;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -18,6 +20,8 @@ public class AuthController {
 
     public record ResetPasswordRequest(String token, String password) {
     }
+
+    private static final String BEARER_PREFIX = "Bearer ";
 
     private final AuthService authService;
     private final PasswordService passwordService;
@@ -35,6 +39,16 @@ public class AuthController {
     @PostMapping("/signin")
     public ResponseEntity<AuthResponse> signIn(@RequestBody AuthRequest request) {
         return ResponseEntity.ok(authService.signIn(request));
+    }
+
+    // Same body as sign-in, with a new token. SecurityConfig lets only signed-in requests reach this,
+    // so a missing, invalid or expired token is already a 401.
+    @PostMapping("/refresh")
+    public ResponseEntity<AuthResponse> refresh(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        String token = authorization != null && authorization.startsWith(BEARER_PREFIX)
+                ? authorization.substring(BEARER_PREFIX.length()).trim() : null;
+        return ResponseEntity.ok(authService.refresh(token));
     }
 
     // Always 202, whether or not the email has an account.
@@ -70,6 +84,11 @@ public class AuthController {
 
     @ExceptionHandler(InvalidCredentialsException.class)
     public ResponseEntity<Map<String, String>> handleInvalidCredentials(InvalidCredentialsException e) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", e.getMessage()));
+    }
+
+    @ExceptionHandler(SessionExpiredException.class)
+    public ResponseEntity<Map<String, String>> handleSessionExpired(SessionExpiredException e) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", e.getMessage()));
     }
 }

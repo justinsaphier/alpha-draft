@@ -17,7 +17,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// Forgotten passwords (an emailed one-time link) and password changes for a signed-in player.
+// Forgotten passwords (an emailed one-time link) and password changes for a signed-in player. Either
+// way, every sign-in token issued before the change stops working (see User.changePasswordHash).
 @Service
 public class PasswordService {
 
@@ -28,17 +29,19 @@ public class PasswordService {
     private final PasswordResetTokenRepository tokens;
     private final PasswordEncoder passwordEncoder;
     private final Notifier notifier;
+    private final AccountLookup accounts;
     private final Clock clock;
     private final String frontendUrl;
     private final SecureRandom random = new SecureRandom();
 
     public PasswordService(UserRepository users, PasswordResetTokenRepository tokens, PasswordEncoder passwordEncoder,
-                           Notifier notifier, Clock clock,
+                           Notifier notifier, AccountLookup accounts, Clock clock,
                            @Value("${app.frontend-url:${app.cors.allowed-origin:http://localhost:5173}}") String frontendUrl) {
         this.users = users;
         this.tokens = tokens;
         this.passwordEncoder = passwordEncoder;
         this.notifier = notifier;
+        this.accounts = accounts;
         this.clock = clock;
         this.frontendUrl = frontendUrl.endsWith("/") ? frontendUrl.substring(0, frontendUrl.length() - 1) : frontendUrl;
     }
@@ -57,12 +60,13 @@ public class PasswordService {
             notifier.send(user.getEmail(), "Reset your Alpha Draft password",
                     "Someone asked to reset the password for this account. To choose a new password, open this "
                             + "link within " + LINK_LIFETIME.toMinutes() + " minutes:\n\n"
-                            + frontendUrl + "/?reset=" + token + "\n\n"
+                            + frontendUrl + "/reset-password?token=" + token + "\n\n"
                             + "If it was not you, ignore this email. Your password has not changed.");
         });
     }
 
-    // Sets a new password from a reset link. The link works once.
+    // Sets a new password from a reset link. The link works once, and every session signed in before
+    // the reset is signed out, in case someone else had the account.
     @Transactional
     public void resetPassword(String token, String newPassword) {
         if (token == null || token.isBlank()) {
@@ -76,21 +80,27 @@ public class PasswordService {
         }
         requireStrongEnough(newPassword);
         User user = users.findById(stored.getUserId()).orElseThrow(InvalidResetTokenException::new);
-        user.changePasswordHash(passwordEncoder.encode(newPassword));
-        users.save(user);
+        setPassword(user, newPassword);
         tokens.deleteByUserId(user.getId());
     }
 
-    // A signed-in player changes their password; the current one must be right.
+    // A signed-in player changes their password; the current one must be right. Their other sessions
+    // are signed out. The caller gives this session a fresh token (see ProfileController).
     @Transactional
-    public void changePassword(String email, String currentPassword, String newPassword) {
+    public User changePassword(String email, String currentPassword, String newPassword) {
         User user = users.findByEmail(email).orElseThrow(InvalidCredentialsException::new);
         if (currentPassword == null || !passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
             throw new InvalidSignUpException(Map.of("currentPassword", "Your current password is incorrect."));
         }
         requireStrongEnough(newPassword);
-        user.changePasswordHash(passwordEncoder.encode(newPassword));
-        users.save(user);
+        return setPassword(user, newPassword);
+    }
+
+    private User setPassword(User user, String newPassword) {
+        user.changePasswordHash(passwordEncoder.encode(newPassword), clock.instant());
+        User saved = users.save(user);
+        accounts.forget(saved.getEmail());
+        return saved;
     }
 
     private static void requireStrongEnough(String password) {
