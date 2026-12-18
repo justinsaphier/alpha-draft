@@ -10,6 +10,7 @@ export const LEAGUE_SECTIONS = [
   { id: 'standings', label: 'Standings', to: paths.standings, preload: pages.LeaderboardPage.preload },
   { id: 'draft', label: 'Draft', to: paths.draft, preload: pages.DraftPage.preload },
   { id: 'stocks', label: 'Stocks', to: paths.stocks, preload: pages.StocksPage.preload },
+  { id: 'trades', label: 'Trades', to: paths.trades, preload: pages.TradesPage.preload },
   { id: 'compare', label: 'Compare', to: paths.compare, preload: pages.ComparePage.preload },
   { id: 'settings', label: 'Settings', to: paths.leagueSettings, manageOnly: true, preload: pages.LeagueSettingsPage.preload },
 ];
@@ -43,5 +44,6 @@ export function leagueSectionOf(pathname) {
   const part = match[2];
   if (!part) return 'home';
   if (part === 'teams') return 'standings';
+  if (part === 'moves' || part === 'transactions') return 'trades';
   return LEAGUE_SECTIONS.some((section) => section.id === part) ? part : null;
 }

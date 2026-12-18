@@ -24,6 +24,8 @@ import { LeagueScreen, Screen } from './Screen.jsx';
 //   /leagues/:id/standings     standings              /leagues/:id/draft  draft room
 //   /leagues/:id/stocks        stock pool + owners    /leagues/:id/stocks/:ticker  one stock
 //   /leagues/:id/teams/:teamId one team               /leagues/:id/compare        two teams
+//   /leagues/:id/trades        trade center           /leagues/:id/trades/new?with=<teamId>  offer a trade
+//   /leagues/:id/moves?add=<ticker>  add/drop a free agent   /leagues/:id/transactions  league moves log
 //   /leagues/:id/settings      league settings
 //   /join/:inviteCode          invite link (works signed out)
 //   /trophies  /profile  /users/:userId  /stocks  /admin  /reset-password?token=…
@@ -74,6 +76,10 @@ function AppRoutes() {
             <Route path="stocks" element={<LeagueScreen page={pages.StocksPage} title="Stocks" />} />
             <Route path="stocks/:ticker" element={<LeagueScreen page={pages.StockDetailPage} title={stockTitle} />} />
             <Route path="teams/:teamId" element={<LeagueScreen page={pages.TeamPage} title="Team" />} />
+            <Route path="trades" element={<LeagueScreen page={pages.TradesPage} title="Trades" />} />
+            <Route path="trades/new" element={<LeagueScreen page={pages.ProposeTradePage} title="Propose a trade" />} />
+            <Route path="moves" element={<LeagueScreen page={pages.MovesPage} title="Add / drop" />} />
+            <Route path="transactions" element={<LeagueScreen page={pages.TransactionsPage} title="Transactions" />} />
             <Route path="compare" element={<LeagueScreen page={pages.ComparePage} title="Compare teams" />} />
             <Route path="settings" element={<LeagueScreen page={pages.LeagueSettingsPage} title="League settings" />} />
             <Route path="*" element={<LeagueScreen page={NotFoundPage} title="Page not found" />} />

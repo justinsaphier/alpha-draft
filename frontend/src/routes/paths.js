@@ -21,6 +21,14 @@ export const paths = {
   team: (leagueId, teamId) => `${league(leagueId)}/teams/${segment(teamId)}`,
   compare: (leagueId) => `${league(leagueId)}/compare`,
   leagueSettings: (leagueId) => `${league(leagueId)}/settings`,
+  // Trades and roster moves. proposeTrade(id, teamId) opens the offer form aimed at that team;
+  // moves(id, ticker) opens add/drop with that free agent picked.
+  trades: (leagueId) => `${league(leagueId)}/trades`,
+  proposeTrade: (leagueId, withTeamId) =>
+    `${league(leagueId)}/trades/new${withTeamId == null ? '' : `?with=${segment(withTeamId)}`}`,
+  moves: (leagueId, addTicker) =>
+    `${league(leagueId)}/moves${addTicker == null ? '' : `?add=${segment(addTicker)}`}`,
+  transactions: (leagueId) => `${league(leagueId)}/transactions`,
 
   // Players
   profile: () => '/profile',
@@ -47,9 +55,9 @@ export function leagueIdFromPath(pathname) {
 }
 
 // Sections that exist in every league, so switching league can keep you on the same one.
-const SAME_SECTION = ['calls', 'standings', 'draft', 'stocks', 'compare', 'settings'];
+const SAME_SECTION = ['calls', 'standings', 'draft', 'stocks', 'trades', 'transactions', 'compare', 'settings'];
 // Pages about one team or stock have no twin in another league, so go to the nearest list instead.
-const NEAREST_SECTION = { teams: 'standings' };
+const NEAREST_SECTION = { teams: 'standings', moves: 'trades' };
 
 // Where the league switcher goes from the current page: /leagues/3/standings -> /leagues/7/standings,
 // /leagues/3/teams/12 -> /leagues/7/standings, and anything else -> the other league's home.

@@ -25,7 +25,7 @@ describe('leagueSectionOf', () => {
 
 describe('leagueSections', () => {
   it('lists Settings only for someone who can manage the league', () => {
-    expect(leagueSections(false).map((s) => s.id)).toEqual(['home', 'calls', 'standings', 'draft', 'stocks', 'compare']);
+    expect(leagueSections(false).map((s) => s.id)).toEqual(['home', 'calls', 'standings', 'draft', 'stocks', 'trades', 'compare']);
     expect(leagueSections(true).map((s) => s.id)).toContain('settings');
   });
 
