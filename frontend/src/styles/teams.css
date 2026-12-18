@@ -658,7 +658,7 @@
 
   /* Within reach of a thumb, above the tab bar. */
   .call-bar {
-    bottom: calc(57px + env(safe-area-inset-bottom));
+    bottom: calc(59px + env(safe-area-inset-bottom));
   }
 
   .call-bar__buttons {

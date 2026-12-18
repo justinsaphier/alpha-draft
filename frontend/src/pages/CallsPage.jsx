@@ -83,7 +83,10 @@ function CallsPage({ leagueId, token, onUnauthorized }) {
         <div>
           <h1>My calls</h1>
           <p className="muted">
-            Long if you think a stock will rise, short if it will fall. The 2x stock counts double.
+            Long if you think a stock will rise, short if it will fall. The 2x stock counts double.{' '}
+            <Link className="text-link" to={paths.team(leagueId, summary.myTeam.id)}>
+              See your team page
+            </Link>
           </p>
         </div>
         <LiveBadge />
