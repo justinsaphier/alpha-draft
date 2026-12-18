@@ -14,6 +14,7 @@ import com.alphadraft.skeleton.auth.TokenService;
 import com.alphadraft.skeleton.league.EmailNotifier;
 import com.alphadraft.skeleton.league.LeagueNotifications;
 import com.alphadraft.skeleton.league.Notifier;
+import com.alphadraft.skeleton.mail.EmailSender;
 import com.alphadraft.skeleton.model.DailyPrice;
 import com.alphadraft.skeleton.model.Role;
 import com.alphadraft.skeleton.model.User;
@@ -52,6 +53,9 @@ import org.springframework.test.web.servlet.MockMvc;
     "MAIL_HOST=smtp.example.com",
     "MAIL_USERNAME=mailer@example.com",
     "MAIL_PASSWORD=not-a-real-password",
+    "MAIL_PROVIDER=brevo",
+    "MAIL_FROM=owner@example.com",
+    "BREVO_API_KEY=not-a-real-key",
     "PRICE_CRON_TOKEN=not-a-real-token",
     "app.dev.data-dir=./target/dev-profile-safety-test",
     "app.dev.reset=true",
@@ -98,6 +102,7 @@ class DevProfileSafetyTest {
     void emailIsOnlyEverLogged() {
         assertInstanceOf(DevLogNotifier.class, context.getBean(Notifier.class));
         assertTrue(context.getBeansOfType(EmailNotifier.class).isEmpty());
+        assertTrue(context.getBeansOfType(EmailSender.class).isEmpty());
         assertInstanceOf(DevLogNotifier.class,
                 ReflectionTestUtils.getField(context.getBean(PasswordService.class), "notifier"));
         assertInstanceOf(DevLogNotifier.class,

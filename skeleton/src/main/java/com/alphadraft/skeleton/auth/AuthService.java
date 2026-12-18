@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 public class AuthService {
 
     private static final int MIN_PASSWORD_LENGTH = 8;
+    private static final int MAX_NAME_LENGTH = 40;
 
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
@@ -35,7 +36,11 @@ public class AuthService {
         if (users.existsByEmail(email)) {
             throw new EmailAlreadyRegisteredException();
         }
-        User user = users.save(new User(email, passwordEncoder.encode(request.password()), Role.PLAYER));
+        User user = new User(email, passwordEncoder.encode(request.password()), Role.PLAYER);
+        if (!isBlank(request.displayName())) {
+            user.updateProfile(request.displayName().trim(), null, null);
+        }
+        user = users.save(user);
         return respond(user);
     }
 
@@ -86,6 +91,9 @@ public class AuthService {
             errors.put("password", "Password is required.");
         } else if (request.password().length() < MIN_PASSWORD_LENGTH) {
             errors.put("password", "Password must be at least " + MIN_PASSWORD_LENGTH + " characters.");
+        }
+        if (request != null && !isBlank(request.displayName()) && request.displayName().trim().length() > MAX_NAME_LENGTH) {
+            errors.put("displayName", "Names are " + MAX_NAME_LENGTH + " characters or fewer.");
         }
         return errors;
     }

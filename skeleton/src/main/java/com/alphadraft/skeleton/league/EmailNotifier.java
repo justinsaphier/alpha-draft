@@ -1,52 +1,42 @@
 package com.alphadraft.skeleton.league;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
+import com.alphadraft.skeleton.mail.EmailMessage;
+import com.alphadraft.skeleton.mail.EmailOutbox;
+import com.alphadraft.skeleton.mail.EmailTemplate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-// Sends league emails through the mail server in the MAIL_* settings. When no mail server is
-// configured the message is written to the log instead, so the league still runs in development.
-// A failed send is logged and never breaks the league action that caused it. Off in the dev profile,
-// where DevLogNotifier writes every email to the log instead, so dev mode never sends real email.
+// Emails a message through the provider MailConfig chose. It only queues it: the outbox sends on its own
+// thread and logs any failure, so email never slows or breaks the action that caused it. Inside a
+// transaction the message waits for the commit, so nobody hears about something that was rolled back.
+// Off in the dev profile, where DevLogNotifier writes every email to the log instead.
 @Component
 @Profile("!dev")
 public class EmailNotifier implements Notifier {
 
-    private static final Logger log = LoggerFactory.getLogger(EmailNotifier.class);
+    private final EmailOutbox outbox;
+    private final String apiUrl;
 
-    private final ObjectProvider<JavaMailSender> mail;
-    private final String from;
-    private final boolean configured;
-
-    public EmailNotifier(ObjectProvider<JavaMailSender> mail,
-                         @Value("${app.mail.from:alphadraft@localhost}") String from,
-                         @Value("${spring.mail.host:}") String host) {
-        this.mail = mail;
-        this.from = from;
-        this.configured = !host.isBlank();
+    public EmailNotifier(EmailOutbox outbox, @Value("${app.backend-url:}") String apiUrl) {
+        this.outbox = outbox;
+        this.apiUrl = apiUrl.replaceAll("/+$", "");
     }
 
     @Override
     public void send(String to, String subject, String body) {
-        JavaMailSender sender = configured ? mail.getIfAvailable() : null;
-        if (sender == null) {
-            log.info("Email not sent (no mail server configured) to {}: {}", to, subject);
-            return;
-        }
-        try {
-            SimpleMailMessage message = new SimpleMailMessage();
-            message.setFrom(from);
-            message.setTo(to);
-            message.setSubject(subject);
-            message.setText(body);
-            sender.send(message);
-        } catch (RuntimeException e) {
-            log.warn("Email to {} failed: {}", to, e.getMessage());
+        EmailMessage message = EmailTemplate.build(to, subject, body, apiUrl);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    outbox.add(message);
+                }
+            });
+        } else {
+            outbox.add(message);
         }
     }
 }

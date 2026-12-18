@@ -75,6 +75,18 @@ class AuthServiceTest {
     }
 
     @Test
+    void signUpKeepsAnOptionalNameAndRefusesALongOne() {
+        service.signUp(new AuthRequest("named@example.com", "correct horse", "  Sam Lee "));
+        org.mockito.ArgumentCaptor<User> saved = org.mockito.ArgumentCaptor.forClass(User.class);
+        verify(users).save(saved.capture());
+        assertEquals("Sam Lee", saved.getValue().getDisplayName());
+
+        InvalidSignUpException e = assertThrows(InvalidSignUpException.class,
+                () -> service.signUp(new AuthRequest("long@example.com", "correct horse", "x".repeat(41))));
+        assertTrue(e.getErrors().containsKey("displayName"));
+    }
+
+    @Test
     void signInSucceedsWithTheCorrectPassword() {
         User stored = new User("player@example.com", encoder.encode("correct horse"), Role.ADMIN);
         when(users.findByEmail("player@example.com")).thenReturn(Optional.of(stored));
