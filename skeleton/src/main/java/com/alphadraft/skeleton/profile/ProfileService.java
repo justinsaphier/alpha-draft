@@ -1,7 +1,10 @@
 package com.alphadraft.skeleton.profile;
 
+import com.alphadraft.skeleton.league.BotTeams;
 import com.alphadraft.skeleton.league.League;
 import com.alphadraft.skeleton.league.LeagueRepository;
+import com.alphadraft.skeleton.league.LeagueStatus;
+import com.alphadraft.skeleton.league.SeasonService;
 import com.alphadraft.skeleton.league.Team;
 import com.alphadraft.skeleton.league.TeamRepository;
 import com.alphadraft.skeleton.league.TeamStatus;
@@ -16,7 +19,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,33 +32,46 @@ public class ProfileService {
     static final int MAX_BIO = 1000;
     static final int MAX_CREDENTIALS = 300;
 
-    public record TrophyView(int leagueId, String leagueName, String teamName, double points, int seasonMonths,
-                             Instant awardedAt) {
+    // teamId is null once the league has been deleted: the trophy stays, but there is nothing to link to.
+    public record TrophyView(int leagueId, String leagueName, Long teamId, String teamName, double points,
+                             int seasonMonths, Instant awardedAt) {
     }
 
-    public record Membership(int leagueId, String leagueName, String leagueStatus, String teamName, String teamStatus) {
+    // rank, teams and points are the team's place, the number of teams and the points of its finished
+    // months. They are null until the season starts.
+    public record Membership(int leagueId, String leagueName, String leagueStatus, long teamId, String teamName,
+                             String teamStatus, Integer rank, Integer teams, Double points) {
+    }
+
+    // A player's record over every season they have played. bestFinish is the best place in a finished
+    // league (bestFinishTeams is how many teams it had), null before the first one finishes.
+    public record Career(int leaguesPlayed, int championships, Integer bestFinish, Integer bestFinishTeams,
+                         double totalPoints) {
     }
 
     // email is filled in only on the player's own profile.
-    public record ProfileView(long id, String email, String displayName, String publicName, String bio,
-                              String credentials, Role role, int trophyCount, List<TrophyView> trophies,
-                              List<Membership> leagues) {
+    public record ProfileView(long id, String email, String displayName, String publicName, String avatarColor,
+                              String bio, String credentials, Role role, Career career, int trophyCount,
+                              List<TrophyView> trophies, List<Membership> leagues) {
     }
 
-    public record TrophyTableRow(int rank, long userId, String name, String credentials, int wins) {
+    public record TrophyTableRow(int rank, long userId, String name, String avatarColor, String credentials, int wins,
+                                 List<TrophyView> trophies) {
     }
 
     private final UserRepository users;
     private final TeamRepository teams;
     private final LeagueRepository leagues;
     private final TrophyRepository trophies;
+    private final SeasonService season;
 
     public ProfileService(UserRepository users, TeamRepository teams, LeagueRepository leagues,
-                          TrophyRepository trophies) {
+                          TrophyRepository trophies, SeasonService season) {
         this.users = users;
         this.teams = teams;
         this.leagues = leagues;
         this.trophies = trophies;
+        this.season = season;
     }
 
     public ProfileView own(String email) {
@@ -80,33 +95,33 @@ public class ProfileService {
         return view(user, true);
     }
 
-    // Players ranked by leagues won. Players with no trophy are left out.
+    // Players ranked by leagues won, each with the leagues they won, newest first. Players with no
+    // trophy are left out.
     public List<TrophyTableRow> trophyTable() {
-        Map<String, Integer> wins = new HashMap<>();
+        Map<String, List<Trophy>> byOwner = new HashMap<>();
         for (Trophy trophy : trophies.findAll()) {
-            wins.merge(trophy.getOwnerEmail().toLowerCase(), 1, Integer::sum);
+            byOwner.computeIfAbsent(trophy.getOwnerEmail().toLowerCase(), owner -> new ArrayList<>()).add(trophy);
         }
         List<TrophyTableRow> rows = new ArrayList<>();
-        for (Map.Entry<String, Integer> entry : wins.entrySet()) {
-            Optional<User> user = users.findByEmail(entry.getKey());
-            user.ifPresent(u -> rows.add(new TrophyTableRow(0, u.getId(), u.publicName(), u.getCredentials(), entry.getValue())));
-        }
+        byOwner.forEach((owner, won) -> users.findByEmail(owner).ifPresent(user -> {
+            won.sort(Comparator.comparing(Trophy::getAwardedAt).reversed());
+            rows.add(new TrophyTableRow(0, user.getId(), user.publicName(), avatarColor(user), user.getCredentials(),
+                    won.size(), won.stream().map(this::trophyView).toList()));
+        }));
         rows.sort(Comparator.comparingInt(TrophyTableRow::wins).reversed().thenComparing(TrophyTableRow::name));
         List<TrophyTableRow> ranked = new ArrayList<>();
         for (int i = 0; i < rows.size(); i++) {
             TrophyTableRow r = rows.get(i);
             // Players with the same number of wins share a rank.
             int rank = i > 0 && ranked.get(i - 1).wins() == r.wins() ? ranked.get(i - 1).rank() : i + 1;
-            ranked.add(new TrophyTableRow(rank, r.userId(), r.name(), r.credentials(), r.wins()));
+            ranked.add(new TrophyTableRow(rank, r.userId(), r.name(), r.avatarColor(), r.credentials(), r.wins(), r.trophies()));
         }
         return ranked;
     }
 
     private ProfileView view(User user, boolean own) {
         List<TrophyView> won = trophies.findByOwnerEmailIgnoreCaseOrderByAwardedAtDesc(user.getEmail()).stream()
-                .map(t -> new TrophyView(t.getLeagueId(), t.getLeagueName(), t.getTeamName(), t.getPoints(),
-                        t.getSeasonMonths(), t.getAwardedAt()))
-                .toList();
+                .map(this::trophyView).toList();
         Map<Integer, League> byId = new HashMap<>();
         for (League league : leagues.findAll()) {
             byId.put(league.getId(), league);
@@ -118,11 +133,43 @@ public class ProfileService {
             if (league == null || (!own && team.getStatus() != TeamStatus.ACCEPTED)) {
                 continue;
             }
-            memberships.add(new Membership(league.getId(), league.getName(), league.getStatus().name(),
-                    team.getName(), team.getStatus().name()));
+            memberships.add(membership(team, league));
         }
         return new ProfileView(user.getId(), own ? user.getEmail() : null, user.getDisplayName(), user.publicName(),
-                user.getBio(), user.getCredentials(), user.getRole(), won.size(), won, memberships);
+                avatarColor(user), user.getBio(), user.getCredentials(), user.getRole(), career(memberships, won.size()),
+                won.size(), won, memberships);
+    }
+
+    private Membership membership(Team team, League league) {
+        boolean started = league.getStatus() == LeagueStatus.IN_SEASON || league.getStatus() == LeagueStatus.COMPLETE;
+        List<SeasonService.StandingRow> table = started && team.getStatus() == TeamStatus.ACCEPTED
+                ? season.standings(league.getId()) : List.of();
+        SeasonService.StandingRow row = table.stream().filter(r -> r.teamId() == team.getId()).findFirst().orElse(null);
+        return new Membership(league.getId(), league.getName(), league.getStatus().name(), team.getId(), team.getName(),
+                team.getStatus().name(), row == null ? null : row.rank(), row == null ? null : table.size(),
+                row == null ? null : row.total());
+    }
+
+    private static Career career(List<Membership> memberships, int championships) {
+        List<Membership> played = memberships.stream().filter(m -> m.rank() != null).toList();
+        // Among equal places, the one among more teams is the better finish.
+        Membership best = played.stream().filter(m -> LeagueStatus.COMPLETE.name().equals(m.leagueStatus()))
+                .min(Comparator.comparing(Membership::rank).thenComparing(Membership::teams, Comparator.reverseOrder()))
+                .orElse(null);
+        return new Career(played.size(), championships, best == null ? null : best.rank(),
+                best == null ? null : best.teams(), played.stream().mapToDouble(Membership::points).sum());
+    }
+
+    private TrophyView trophyView(Trophy trophy) {
+        Long teamId = teams.findByLeagueIdAndOwnerEmailIgnoreCase(trophy.getLeagueId(), trophy.getOwnerEmail())
+                .map(Team::getId).orElse(null);
+        return new TrophyView(trophy.getLeagueId(), trophy.getLeagueName(), teamId, trophy.getTeamName(), trophy.getPoints(),
+                trophy.getSeasonMonths(), trophy.getAwardedAt());
+    }
+
+    // The same colour for a player everywhere, from the palette the teams use.
+    static String avatarColor(User user) {
+        return BotTeams.PLAYER_COLORS.get((int) (user.getId() % BotTeams.PLAYER_COLORS.size()));
     }
 
     private User userByEmail(String email) {

@@ -22,6 +22,8 @@ import com.alphadraft.skeleton.league.TrophyRepository;
 import com.alphadraft.skeleton.model.DailyPrice;
 import com.alphadraft.skeleton.model.Role;
 import com.alphadraft.skeleton.model.User;
+import com.alphadraft.skeleton.notification.NotificationEmailRepository;
+import com.alphadraft.skeleton.notification.NotificationPreferences;
 import com.alphadraft.skeleton.repository.DailyPriceRepository;
 import com.alphadraft.skeleton.repository.UserRepository;
 import com.jayway.jsonpath.JsonPath;
@@ -55,6 +57,8 @@ import org.springframework.test.web.servlet.ResultActions;
 class DemoDataSeederTest {
 
     @Autowired MockMvc mockMvc;
+    @Autowired NotificationPreferences notificationPreferences;
+    @Autowired NotificationEmailRepository notificationEmails;
     @Autowired DemoDataSeeder seeder;
     @Autowired LeagueService leagues;
     @Autowired SeasonService season;
@@ -74,6 +78,13 @@ class DemoDataSeederTest {
     private ResultActions getAs(DemoCast.Player player, String path) throws Exception {
         String token = tokens.issue(users.findByEmail(player.email()).orElseThrow());
         return mockMvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
+    }
+
+    @Test
+    void demoPlayersHaveEmailChoicesAndTheReplayedPastQueuesNoEmail() {
+        assertEquals(3, notificationPreferences.of(DemoCast.BLAKE.email()).stream().filter(p -> p.enabled()).count());
+        assertEquals(6, notificationPreferences.of(DemoCast.ALEX.email()).stream().filter(p -> p.enabled()).count());
+        assertEquals(0, notificationEmails.count());
     }
 
     @Test
