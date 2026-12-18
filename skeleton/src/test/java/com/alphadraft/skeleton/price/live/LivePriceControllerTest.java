@@ -20,6 +20,7 @@ import com.alphadraft.skeleton.model.DailyPrice;
 import com.alphadraft.skeleton.model.Role;
 import com.alphadraft.skeleton.model.Stock;
 import com.alphadraft.skeleton.model.User;
+import com.alphadraft.skeleton.repository.UserRepository;
 import com.alphadraft.skeleton.repository.DailyPriceRepository;
 import com.alphadraft.skeleton.repository.StockJpaRepository;
 import jakarta.servlet.ServletException;
@@ -94,8 +95,13 @@ class LivePriceControllerTest {
         }
     }
 
+    @Autowired
+    private UserRepository users;
+
+    // A token for a saved account: the sign-in filter refuses tokens whose account is gone.
     private String token(String email) {
-        return tokens.issue(new User(email, "hash", Role.PLAYER));
+        User user = users.findByEmail(email).orElseGet(() -> users.save(new User(email, "hash", Role.PLAYER)));
+        return tokens.issue(user);
     }
 
     private MockHttpServletRequestBuilder as(String email, MockHttpServletRequestBuilder request) {

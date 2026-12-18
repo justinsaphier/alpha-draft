@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.alphadraft.skeleton.auth.TokenService;
 import com.alphadraft.skeleton.model.Role;
 import com.alphadraft.skeleton.model.User;
+import com.alphadraft.skeleton.repository.UserRepository;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -56,6 +57,14 @@ class LivePriceDevStreamTest {
     private TokenService tokens;
 
     @Autowired
+    private UserRepository users;
+
+    // The sign-in filter refuses tokens whose account is gone, so the stream's user must exist.
+    private User savedUser(String email) {
+        return users.findByEmail(email).orElseGet(() -> users.save(new User(email, "hash", Role.PLAYER)));
+    }
+
+    @Autowired
     private LiveQuoteSource source;
 
     @Autowired
@@ -67,7 +76,7 @@ class LivePriceDevStreamTest {
         assertInstanceOf(SimulatedLiveQuoteSource.class, source);
         HttpRequest request = HttpRequest.newBuilder(
                         URI.create("http://localhost:" + port + "/prices/live/stream?symbols=AAPL,MSFT"))
-                .header("Authorization", "Bearer " + tokens.issue(new User("dev@example.com", "hash", Role.PLAYER)))
+                .header("Authorization", "Bearer " + tokens.issue(savedUser("dev@example.com")))
                 .header("Accept", "text/event-stream")
                 .build();
 
