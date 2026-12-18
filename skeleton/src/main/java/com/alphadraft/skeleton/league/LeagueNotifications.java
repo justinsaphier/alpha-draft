@@ -11,13 +11,17 @@ import org.springframework.stereotype.Component;
 
 // The words of every league email. Each names the league, since a player can be in several, and links to
 // the page where the player can act. Only human teams are emailed; bots have no address.
-// NotificationCenter decides whether and when the email goes: the player's choices, and one email of a
-// kind a day at most.
+// NotificationCenter decides whether and when the email goes: the player's choices, and how
+// long to leave between two emails of a kind.
 @Component
 public class LeagueNotifications {
 
     private static final DateTimeFormatter WHEN =
             DateTimeFormatter.ofPattern("EEEE, MMMM d 'at' h:mm a 'ET'", Locale.US).withZone(ZoneId.of("America/New_York"));
+
+    // From this pick timer up, a draft is slow: players drop in for their turn instead of sitting in the
+    // draft room, so every turn gets its own email.
+    static final int SLOW_DRAFT_PICK_SECONDS = 3600;
 
     private final NotificationCenter center;
 
@@ -40,16 +44,27 @@ public class LeagueNotifications {
         for (Team team : teams) {
             toPlayer(team, NotificationType.DRAFT, leagueName + ": the draft has started",
                     "The snake draft in " + leagueName + " is under way. When it is your turn, you have until the pick timer "
-                            + "runs out to choose a stock for " + team.getName() + "."
+                            + "runs out to choose a stock for " + team.getName() + ". Can't stay? Put stocks in your draft "
+                            + "queue or turn on autodraft, and your picks are made for you."
                             + button("Open the draft room", team, "/draft"), null);
         }
     }
 
-    public void yourPick(String leagueName, Team team, String spotLabel, int pickSeconds) {
-        toPlayer(team, NotificationType.YOUR_PICK, leagueName + ": your draft pick",
-                "You are on the clock in " + leagueName + ". Choose a stock for " + spotLabel + " within "
-                        + clock(pickSeconds) + ".\n\nWe send at most one email a day about your picks, so keep the draft room open."
-                        + button("Make your pick", team, "/draft"), null);
+    // pickId is the draft pick the player is on the clock for. A fast draft would fill an inbox, so it
+    // sends one email a day; a slow one sends one for each turn.
+    public void yourPick(String leagueName, Team team, String spotLabel, int pickSeconds, long pickId) {
+        String subject = leagueName + ": your draft pick";
+        String body = "You are on the clock in " + leagueName + ". Choose a stock for " + spotLabel + " within "
+                + clock(pickSeconds) + ".";
+        String button = button("Make your pick", team, "/draft");
+        if (pickSeconds >= SLOW_DRAFT_PICK_SECONDS) {
+            if (reachable(team)) {
+                center.tellEveryTime(team.getOwnerEmail(), NotificationType.YOUR_PICK, subject, body + button, "turn:" + pickId);
+            }
+            return;
+        }
+        toPlayer(team, NotificationType.YOUR_PICK, subject,
+                body + "\n\nWe send at most one email a day about a draft this quick, so keep the draft room open." + button, null);
     }
 
     public void autoPicked(String leagueName, Team team, String ticker) {
@@ -122,9 +137,13 @@ public class LeagueNotifications {
     // ------------------------------------------------------------------------------------------------
 
     private void toPlayer(Team team, NotificationType type, String subject, String body, String onceKey) {
-        if (!team.isBot() && team.getOwnerEmail() != null) {
+        if (reachable(team)) {
             center.tell(team.getOwnerEmail(), type, subject, body, onceKey);
         }
+    }
+
+    private static boolean reachable(Team team) {
+        return !team.isBot() && team.getOwnerEmail() != null;
     }
 
     private String button(String label, Team team, String page) {
@@ -138,6 +157,9 @@ public class LeagueNotifications {
     private static String clock(int seconds) {
         if (seconds < 120) {
             return seconds + " seconds";
+        }
+        if (seconds % 3600 == 0) {
+            return seconds == 3600 ? "1 hour" : seconds / 3600 + " hours";
         }
         return seconds / 60 + " minutes" + (seconds % 60 == 0 ? "" : " " + seconds % 60 + " seconds");
     }

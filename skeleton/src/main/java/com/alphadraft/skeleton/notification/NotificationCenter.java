@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,15 +26,16 @@ import org.springframework.transaction.support.TransactionTemplate;
 // player and kind:
 //   - kinds the player turned off are skipped;
 //   - news that arrives together (two leagues scored the same evening) goes out as one email;
-//   - at most one email of each kind a day. Later news waits for the next day's email if it keeps
-//     (results, trades), and is dropped if it does not (a pick that is long over).
+//   - two emails of a kind are at least NotificationType.minGap apart (a day; an hour for trades). News
+//     in between waits for the next email if it keeps (results, trades), and is dropped if it does not
+//     (a pick that is long over);
+//   - news sent with tellEveryTime skips that gap: each turn in a draft with long pick timers.
 // Every email ends with a link that turns that kind off. A failure here is logged and never breaks the
 // league action behind it.
 @Service
 public class NotificationCenter {
 
     private static final Logger log = LoggerFactory.getLogger(NotificationCenter.class);
-    private static final Duration ONE_DAY = Duration.ofHours(24);
     private static final Duration KEEP_ROWS = Duration.ofDays(60);
 
     private final Notifier notifier;
@@ -71,6 +73,16 @@ public class NotificationCenter {
 
     // onceKey, when given, makes this a one-time message: a second one with the same key is ignored.
     public void tell(String email, NotificationType type, String subject, String body, String onceKey) {
+        tell(email, type, subject, body, onceKey, false);
+    }
+
+    // For news that must not wait for the kind's gap. It goes out at once, by itself. onceKey is required,
+    // so that the same event can never send twice.
+    public void tellEveryTime(String email, NotificationType type, String subject, String body, String onceKey) {
+        tell(email, type, subject, body, Objects.requireNonNull(onceKey), true);
+    }
+
+    private void tell(String email, NotificationType type, String subject, String body, String onceKey, boolean everyTime) {
         if (email == null) {
             return;
         }
@@ -84,15 +96,15 @@ public class NotificationCenter {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    record(email, type, subject, body, onceKey);
+                    record(email, type, subject, body, onceKey, everyTime);
                 }
             });
         } else {
-            record(email, type, subject, body, onceKey);
+            record(email, type, subject, body, onceKey, everyTime);
         }
     }
 
-    private void record(String email, NotificationType type, String subject, String body, String onceKey) {
+    private void record(String email, NotificationType type, String subject, String body, String onceKey, boolean everyTime) {
         try {
             ownTransaction.executeWithoutResult(status -> {
                 User user = users.findByEmail(email.toLowerCase()).orElse(null);
@@ -100,8 +112,11 @@ public class NotificationCenter {
                         || (onceKey != null && emails.existsByUserIdAndOnceKey(user.getId(), onceKey))) {
                     return;
                 }
-                emails.saveAndFlush(new NotificationEmail(user.getId(), type, subject, body, onceKey, clock.instant()));
-                if (type.immediate()) {
+                NotificationEmail news = emails.saveAndFlush(
+                        new NotificationEmail(user.getId(), type, subject, body, onceKey, everyTime, clock.instant()));
+                if (everyTime) {
+                    send(user, type, List.of(news));
+                } else if (type.immediate()) {
                     deliver(user.getId(), type);
                 }
             });
@@ -146,18 +161,22 @@ public class NotificationCenter {
             emails.deleteAll(waiting);
             return;
         }
-        Instant now = clock.instant();
-        if (emails.existsByUserIdAndKindAndSentAtAfter(userId, type.name(), now.minus(ONE_DAY))) {
+        if (emails.gotOneSince(userId, type.name(), clock.instant().minus(type.minGap()))) {
             if (!type.keeps()) {
                 emails.deleteAll(waiting);
             }
             return;
         }
-        waiting.forEach(news -> news.markSent(now));
-        emails.saveAll(waiting);
-        String subject = waiting.size() == 1 ? waiting.get(0).getSubject()
-                : "Alpha Draft: " + waiting.size() + " " + type.plural();
-        notifier.send(user.getEmail(), subject, body(waiting) + footer(user, type));
+        send(user, type, waiting);
+    }
+
+    private void send(User user, NotificationType type, List<NotificationEmail> news) {
+        Instant now = clock.instant();
+        news.forEach(item -> item.markSent(now));
+        emails.saveAll(news);
+        String subject = news.size() == 1 ? news.get(0).getSubject()
+                : "Alpha Draft: " + news.size() + " " + type.plural();
+        notifier.send(user.getEmail(), subject, body(news) + footer(user, type));
     }
 
     private static String body(List<NotificationEmail> news) {

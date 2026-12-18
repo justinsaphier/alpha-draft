@@ -150,7 +150,7 @@ public class DraftService {
             int seconds = current.getPickSeconds();
             pick.setDeadline(clock.instant().plusSeconds(seconds));
             picks.save(pick);
-            notifications.yourPick(current.getName(), team, RosterSpots.labelFor(pick.getSpotId()), seconds);
+            notifications.yourPick(current.getName(), team, RosterSpots.labelFor(pick.getSpotId()), seconds, pick.getId());
         }
     }
 

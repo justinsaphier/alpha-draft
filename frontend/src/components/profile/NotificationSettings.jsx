@@ -68,7 +68,7 @@ function NotificationSettings({ token }) {
           </button>
         )}
       </div>
-      <p className="muted small">At most one email of each kind a day. Password resets always arrive.</p>
+      <p className="muted small">At most one email of each kind a day, or one an hour for trades. Slow drafts email you for every turn. Password resets always arrive.</p>
       {error && <ErrorState title="Could not load your email settings" message={error.message} onRetry={retry} />}
       {!error && !preferences && <SkeletonText lines={5} />}
       {!error && preferences && (

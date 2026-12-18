@@ -136,7 +136,7 @@ Password resets and league emails need an email provider. Without one the site s
 
 If you own a domain, Resend works the same way: verify the domain there and set `MAIL_PROVIDER=resend` and `RESEND_API_KEY`. Mail sent from your own domain is also less likely to land in spam.
 
-Emails are sent in the background with a few retries, and waiting reset emails are lost if the backend restarts. Players choose which league emails they get under **Profile → Email notifications**, and get at most one of each kind a day. Every league email has an unsubscribe link, signed with `JWT_SECRET`; changing that secret breaks the links in old emails.
+Emails are sent in the background with a few retries, and waiting reset emails are lost if the backend restarts. Players choose which league emails they get under **Profile → Email notifications**, and get at most one of each kind a day. Two exceptions: trade emails can come once an hour, because offers expire, and a draft with a pick timer of an hour or more sends one email for each of your turns. Every league email has an unsubscribe link, signed with `JWT_SECRET`; changing that secret breaks the links in old emails.
 
 **What's implemented now:**
 
