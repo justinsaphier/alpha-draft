@@ -416,11 +416,11 @@ describe('the Trades badge', () => {
       '/leagues/31',
     );
 
-    expect(await screen.findByRole('link', { name: 'Trades, 2 offers to answer' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /^Trades\s?, 2 offers to answer$/ })).toBeInTheDocument();
     // Both bars share one request.
     expect(globalThis.fetch.mock.calls.filter(([url]) => String(url).endsWith('pending-count'))).toHaveLength(1);
     click(button(/^More/));
-    expect(within(screen.getByRole('dialog', { name: 'More' })).getByRole('link', { name: /^Trades, 2/ })).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog', { name: 'More' })).getByRole('link', { name: /^Trades\s?, 2/ })).toBeInTheDocument();
   });
 
   it('shows nothing when there are none', async () => {

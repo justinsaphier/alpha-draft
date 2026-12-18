@@ -30,7 +30,7 @@ Players fill their six roster spots one round at a time, snake-style, choosing f
 
 ### 2\. Monthly Long/Short Calls \+ Levered Pick
 
-The roster is fixed for the season. Each month, every player:
+The roster changes only through trades and free-agent pickups (see [Running the league](#running-the-league)). Each month, every player:
 
 - Chooses **long or short** for each of their six holdings.  
 - Designates **exactly one** of the six as that month's **levered pick** — its return counts double (2x), win or lose.
@@ -84,7 +84,7 @@ Every demo account's password is `alphadraft`:
 | :---- | :---- | :---- |
 | Rookie Open | Sign-ups | Three players in, seats open, Emery's request waiting for the admin, the draft about a day away |
 | Draft Night | Draft | Round 2 under way and Alex on the clock with an hour to pick (if the hour runs out the app picks for him and the clock moves on, as it would for anyone) |
-| Wall Street Showdown | Season | A six-month season three months in: scored months, live scores for this month, calls for next month sent by everyone but Alex |
+| Wall Street Showdown | Season | A six-month season three months in: scored months, live scores for this month, calls for next month sent by everyone but Alex, a trade offer waiting for Alex, a finished trade and a stock on waivers |
 | Founders Cup | Complete | A finished three-month season with standings and Casey's trophy |
 
 How dev mode works:
@@ -235,6 +235,15 @@ Start the backend and frontend as in [Run it locally in two minutes](#run-it-loc
 4. **Admin** sets the season's first month (for example `2026-12`) and starts the season. A season runs 1 to 12 months (three unless the admin changes it).
 5. Each month, players set long or short on every roster stock and one 2x pick, then submit. Calls lock when the month starts; a player who does not submit carries over last month's calls. Bots submit random calls.
 6. **Admin** refreshes closing prices and finalizes each month once every drafted stock has a price. A price can be corrected by hand; corrections are recorded in the audit log.
+
+### Trades and roster moves
+
+- **Trades** swap stocks one for one within the same roster spot, for any number of spots. They are allowed from the end of the draft until the second-to-last month locks; seasons of one or two months have none. An offer lapses after 72 hours, or when the month's calls lock if that is sooner.
+- **Free agents**: a team adds a stock nobody holds by dropping its own from the same spot, once a month by default. A dropped stock is on waivers for 48 hours; of the teams that claim it, the one lowest in the standings gets it.
+- **When a move counts**: from the next month whose calls are still open. The live month, finished months and the draft board never change. The new stock takes over the old one's call (long or short, and the 2x).
+- **Bots** answer offers at once by comparing 3-month returns, and take one offer per team a month.
+- **League rules** (managers): a 24-hour review in which a trade can be vetoed (off by default), whether bots trade, and 0 to 3 adds a month.
+- Offers, reviews and waivers that come due are settled once a minute (`app.league.moves-check-ms`), when someone opens the league's trade pages, and before a month locks.
 
 Points per month = sum over the roster of (±return % × 2 for the 2x pick), with a short call flipping the sign. The season total is the sum of finished months.
 
