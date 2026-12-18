@@ -30,9 +30,12 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 //   POST, PUT, DELETE on /stocks      ADMIN only
 //   GET /prices/**                    any signed-in user
 //   POST /prices/refresh              ADMIN only
-//   /leagues/**                       any signed-in user (the league list, joining, drafting, calls, standings)
+//   /leagues/**                       any signed-in user (creating and joining leagues, drafting, calls, standings)
+//   /leagues/{id}/manage/**           the league's commissioner or ADMIN; LeagueManageController checks (403)
+//   GET /invites/{code}               anyone (what an invite link is for, shown before sign-in)
+//   POST /invites/{code}/join         any signed-in user
 //   /profile/**, /users/**, /trophies any signed-in user (profiles, password change, trophy table)
-//   /admin/**                         ADMIN only (creating leagues, league decisions, season, prices)
+//   /admin/**                         ADMIN only (site stats, and any league)
 //   /auth/forgot-password, /auth/reset-password are part of /auth/** (anyone)
 //   GET /health                       anyone (uptime pings; also keeps the database active)
 //   /prices/scheduled                 no sign-in; the controller checks the X-Cron-Token header instead
@@ -65,6 +68,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/stocks", "/stocks/**").authenticated()
                         .requestMatchers(HttpMethod.GET, "/prices/**").authenticated()
                         .requestMatchers(HttpMethod.POST, "/prices/refresh").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/invites/*").permitAll()
+                        .requestMatchers("/invites/**").authenticated()
                         .requestMatchers("/leagues", "/leagues/**").authenticated()
                         .requestMatchers("/profile", "/profile/**", "/users/**", "/trophies").authenticated()
                         .requestMatchers("/admin/**").hasRole("ADMIN")

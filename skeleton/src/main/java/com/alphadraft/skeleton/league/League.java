@@ -1,5 +1,6 @@
 package com.alphadraft.skeleton.league;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -11,7 +12,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 
 // One league. There can be any number; each has its own teams, draft, calls, prices and log.
-// Settings the admin controls plus the season's progress.
+// Settings the commissioner controls plus the season's progress.
 @Entity
 @Table(name = "leagues")
 public class League {
@@ -50,6 +51,15 @@ public class League {
     // How many months the season runs. Null on rows created before it could be changed (3 months).
     private Integer seasonMonths;
 
+    // The player who runs the league, by account email. Null on leagues made by the site admin or
+    // before there were commissioners; the site admin runs those.
+    private String commissionerEmail;
+
+    // The code in the league's invite link (see InviteCodes). Null only until startup fills it in on
+    // leagues created before invites existed.
+    @Column(unique = true, length = 16)
+    private String inviteCode;
+
     protected League() {
     }
 
@@ -74,6 +84,11 @@ public class League {
     public void setPickSeconds(int pickSeconds) { this.pickSeconds = pickSeconds; }
     public int getCurrentMonth() { return currentMonth; }
     public void setCurrentMonth(int currentMonth) { this.currentMonth = currentMonth; }
+    public String getCommissionerEmail() { return commissionerEmail; }
+    public void setCommissionerEmail(String email) { this.commissionerEmail = email == null ? null : email.toLowerCase(); }
+    public boolean isRunBy(String email) { return commissionerEmail != null && commissionerEmail.equalsIgnoreCase(email); }
+    public String getInviteCode() { return inviteCode; }
+    public void setInviteCode(String inviteCode) { this.inviteCode = inviteCode; }
     public int getSeasonMonths() { return seasonMonths == null ? DEFAULT_SEASON_MONTHS : seasonMonths; }
     public void setSeasonMonths(int seasonMonths) { this.seasonMonths = seasonMonths; }
 }

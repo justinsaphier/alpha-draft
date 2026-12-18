@@ -68,7 +68,9 @@ public class Team {
     public int getLeagueId() { return leagueId == null ? League.LEGACY_ID : leagueId; }
     public League getLeague() { return league; }
     public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
     public String getColor() { return color; }
+    public void setColor(String color) { this.color = color; }
     public String getOwnerEmail() { return ownerEmail; }
     public TeamStatus getStatus() { return status; }
     public void setStatus(TeamStatus status) { this.status = status; }
