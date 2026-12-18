@@ -112,11 +112,31 @@ Optional settings (environment variables, or `.env`):
 | :---- | :---- | :---- |
 | `JWT_EXPIRATION_MINUTES` | `43200` (30 days) | How long a sign-in lasts. The app swaps its token for a fresh one with `POST /auth/refresh` while it is open; changing or resetting a password signs out every older session. |
 | `TWELVE_DATA_API_KEY` | none | Closing prices. Without it the price refresh is skipped. |
-| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | none | League emails and password resets. Without `MAIL_HOST` nothing is sent; the log records each recipient and subject. |
 | `FINNHUB_API_KEY` | none | Live prices, and the company headlines on stock pages and in the draft room. Without it the pages link to Yahoo Finance instead of showing headlines. |
 | `APP_NEWS_ENABLED` | `true` | Set to `false` to show no headlines even with a Finnhub key. |
 | `APP_NEWS_CALLS_PER_MINUTE` | `30` | The most Finnhub calls spent on headlines. The free plan allows 60 a minute in all, shared with live prices. |
+| `MAIL_PROVIDER` | picked from the keys below | `brevo`, `resend`, `smtp`, or `log` (writes whole emails, reset links included, to the log). See [Email](#email). |
+| `BREVO_API_KEY` / `RESEND_API_KEY` | none | The provider's key. Keep it out of git. |
+| `MAIL_FROM`, `MAIL_FROM_NAME` | none, `Alpha Draft` | The sender. The address must be one the provider has verified. |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | none | Only for `smtp`, which Render's free plan blocks. |
+| `APP_FRONTEND_URL` | the allowed CORS origin | The site's address, for links in emails. |
+| `PUBLIC_API_URL` | Render's own address | The backend's address, for one-click unsubscribe. |
 | `PRICE_CRON_TOKEN` | none | Turns on `/prices/scheduled` for the daily GitHub Actions refresh. |
+
+### Email
+
+Password resets and league emails need an email provider. Without one the site still runs, but **nobody can reset a password**, and the backend log says `NO EMAIL WILL BE SENT` at startup. Render's free plan blocks SMTP, so use a provider with an HTTPS API. Brevo's free plan works without owning a domain:
+
+1. Create a free account at brevo.com.
+2. Under **Senders**, add the address the emails should come from (your own is fine) and confirm it with the code Brevo sends.
+3. If Brevo says transactional email is not active yet, ask its support to turn it on. That can take a day or two.
+4. Create an API key under **SMTP & API → API keys**.
+5. On Render, open the backend service → **Environment** and add `MAIL_PROVIDER=brevo`, `BREVO_API_KEY`, `MAIL_FROM` (the address from step 2) and, if you like, `MAIL_FROM_NAME`. Check that `APP_FRONTEND_URL` or the allowed CORS origin is the site's address, then save so it redeploys.
+6. Use **Forgot password?** on the site with your own account. If nothing arrives, look in spam, then in the backend log.
+
+If you own a domain, Resend works the same way: verify the domain there and set `MAIL_PROVIDER=resend` and `RESEND_API_KEY`. Mail sent from your own domain is also less likely to land in spam.
+
+Emails are sent in the background with a few retries, and waiting reset emails are lost if the backend restarts. Players choose which league emails they get under **Profile → Email notifications**, and get at most one of each kind a day. Every league email has an unsubscribe link, signed with `JWT_SECRET`; changing that secret breaks the links in old emails.
 
 **What's implemented now:**
 

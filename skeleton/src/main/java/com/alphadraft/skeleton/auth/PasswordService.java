@@ -23,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class PasswordService {
 
     static final int MIN_PASSWORD_LENGTH = 8;
-    static final Duration LINK_LIFETIME = Duration.ofMinutes(30);
+    static final Duration LINK_LIFETIME = Duration.ofHours(1);
 
     private final UserRepository users;
     private final PasswordResetTokenRepository tokens;
@@ -47,41 +47,53 @@ public class PasswordService {
     }
 
     // Emails a reset link if the address has an account. Says nothing either way, so the form cannot
-    // be used to find out who has an account. A new link replaces any earlier one.
+    // be used to find out who has an account. Links already sent keep working until one is used or they run
+    // out: emails can arrive late or out of order, and the first one opened should work.
     @Transactional
     public void requestReset(String email) {
         if (email == null || email.isBlank()) {
             return;
         }
         users.findByEmail(email.trim().toLowerCase()).ifPresent(user -> {
-            tokens.deleteByUserId(user.getId());
+            tokens.deleteByUserIdAndExpiresAtBefore(user.getId(), clock.instant());
             String token = newToken();
             tokens.save(new PasswordResetToken(user.getId(), hash(token), clock.instant().plus(LINK_LIFETIME)));
             notifier.send(user.getEmail(), "Reset your Alpha Draft password",
-                    "Someone asked to reset the password for this account. To choose a new password, open this "
-                            + "link within " + LINK_LIFETIME.toMinutes() + " minutes:\n\n"
-                            + frontendUrl + "/reset-password?token=" + token + "\n\n"
+                    "Someone asked to reset the password for this Alpha Draft account (" + user.getEmail() + "). "
+                            + "If it was you, choose a new one here:\n\n"
+                            + "Choose a new password: " + frontendUrl + "/reset-password?token=" + token + "\n\n"
+                            + "The link works once, for the next hour. Setting a new password signs out your other devices.\n\n"
                             + "If it was not you, ignore this email. Your password has not changed.");
         });
     }
 
+    // The account a reset link is for, while the link still works. Lets the reset page say "this link has
+    // expired" before the player types a new password.
+    @Transactional(readOnly = true)
+    public User accountFor(String token) {
+        return users.findById(liveToken(token).getUserId()).orElseThrow(InvalidResetTokenException::new);
+    }
+
     // Sets a new password from a reset link. The link works once, and every session signed in before
-    // the reset is signed out, in case someone else had the account.
+    // the reset is signed out, in case someone else had the account. Returns the account, so the caller
+    // can sign the player in with a fresh token.
     @Transactional
-    public void resetPassword(String token, String newPassword) {
+    public User resetPassword(String token, String newPassword) {
+        PasswordResetToken stored = liveToken(token);
+        requireStrongEnough(newPassword);
+        User user = users.findById(stored.getUserId()).orElseThrow(InvalidResetTokenException::new);
+        User saved = setPassword(user, newPassword);
+        tokens.deleteByUserId(user.getId());
+        return saved;
+    }
+
+    private PasswordResetToken liveToken(String token) {
         if (token == null || token.isBlank()) {
             throw new InvalidResetTokenException();
         }
-        PasswordResetToken stored = tokens.findByTokenHash(hash(token.trim()))
+        return tokens.findByTokenHash(hash(token.trim()))
+                .filter(stored -> clock.instant().isBefore(stored.getExpiresAt()))
                 .orElseThrow(InvalidResetTokenException::new);
-        if (!clock.instant().isBefore(stored.getExpiresAt())) {
-            tokens.delete(stored);
-            throw new InvalidResetTokenException();
-        }
-        requireStrongEnough(newPassword);
-        User user = users.findById(stored.getUserId()).orElseThrow(InvalidResetTokenException::new);
-        setPassword(user, newPassword);
-        tokens.deleteByUserId(user.getId());
     }
 
     // A signed-in player changes their password; the current one must be right. Their other sessions

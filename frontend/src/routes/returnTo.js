@@ -4,7 +4,7 @@
 const KEY = 'alphaDraft.returnTo';
 
 // Pages that make no sense to come back to.
-const SKIP = ['/', '/reset-password'];
+const SKIP = ['/', '/reset-password', '/unsubscribe'];
 
 // Only paths inside this app ("/leagues/3"), never "//evil.example" or a full URL.
 function isSafe(path) {

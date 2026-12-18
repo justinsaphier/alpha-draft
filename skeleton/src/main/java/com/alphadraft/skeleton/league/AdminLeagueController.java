@@ -63,13 +63,15 @@ public class AdminLeagueController {
     private final DraftService draft;
     private final SeasonService season;
     private final LeagueDeletionService deletion;
+    private final LeagueNotifications notifications;
 
     public AdminLeagueController(LeagueService league, DraftService draft, SeasonService season,
-                                 LeagueDeletionService deletion) {
+                                 LeagueDeletionService deletion, LeagueNotifications notifications) {
         this.league = league;
         this.draft = draft;
         this.season = season;
         this.deletion = deletion;
+        this.notifications = notifications;
     }
 
     @GetMapping
@@ -125,7 +127,8 @@ public class AdminLeagueController {
 
     @PostMapping("/{leagueId}/teams/{id}/accept")
     public ResponseEntity<Void> accept(@PathVariable int leagueId, @PathVariable long id) {
-        league.accept(leagueId, id);
+        Team team = league.accept(leagueId, id);
+        notifications.joinAccepted(league.league(leagueId).getName(), team);
         return ResponseEntity.noContent().build();
     }
 

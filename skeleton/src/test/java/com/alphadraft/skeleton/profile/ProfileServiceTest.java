@@ -72,6 +72,9 @@ class ProfileServiceTest {
         var own = profiles.own("private@example.com");
         assertEquals("private@example.com", own.email());
         assertEquals(1, own.leagues().size(), "the player sees their own pending request");
+        assertNull(own.leagues().get(0).rank());
+        assertEquals(0, own.career().leaguesPlayed(), "a pending request is not a league played");
+        assertNull(own.career().bestFinish());
 
         var seen = profiles.publicProfile(user.getId());
         assertNull(seen.email());
@@ -105,6 +108,8 @@ class ProfileServiceTest {
         assertEquals("Ace", table.get(0).name());
         assertEquals(2, table.get(0).wins());
         assertEquals(1, table.get(0).rank());
+        assertEquals(2, table.get(0).trophies().size());
+        assertNull(table.get(0).trophies().get(0).teamId(), "a trophy outlives its league");
         assertEquals(table.get(1).rank(), table.get(2).rank(), "one win each shares a rank");
 
         assertEquals(2, profiles.publicProfile(ace.getId()).trophyCount());

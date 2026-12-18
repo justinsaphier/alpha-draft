@@ -149,6 +149,14 @@ class SeasonLengthAndTrophyTest {
 
         var profile = profiles.own(player);
         assertEquals(1, profile.trophyCount());
+        assertEquals(team.getId(), profile.trophies().get(0).teamId());
+        assertEquals(1, profile.leagues().get(0).rank());
+        assertEquals(6, profile.leagues().get(0).teams());
+        assertEquals(1, profile.career().leaguesPlayed());
+        assertEquals(1, profile.career().championships());
+        assertEquals(1, profile.career().bestFinish());
+        assertEquals(6, profile.career().bestFinishTeams());
+        assertEquals(70.0, profile.career().totalPoints(), 1e-6);
         assertTrue(profiles.trophyTable().stream().anyMatch(r -> r.userId() == profile.id() && r.wins() == 1));
 
         // A correction after the season sinks the player's 2x stock: a bot now finishes first, so no trophy.

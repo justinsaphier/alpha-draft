@@ -1,63 +1,104 @@
-import { useState } from 'react';
-import { resetPassword } from '../../services/accountService.js';
+import { useEffect, useRef, useState } from 'react';
+import { checkResetLink, resetPassword } from '../../services/accountService.js';
+import { MIN_PASSWORD_LENGTH, TOO_SHORT } from '../../utils/password.js';
+import PasswordField from './PasswordField.jsx';
 
-// Opened from the emailed link (?reset=<token>): choose a new password.
-function ResetPasswordForm({ resetToken, onDone }) {
+// Opened from the emailed link: choose a new password. The link is checked in the background, so an old
+// one says so before anything is typed; if the check itself fails, the form still works.
+//   onDone(session)  the password is set; session is null from an older backend that does not sign in
+//   onBadLink()      the link was used, has run out, or is not complete
+function ResetPasswordForm({ resetToken, onDone, onBadLink }) {
+  const [account, setAccount] = useState(null);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [error, setError] = useState('');
-  const [done, setDone] = useState(false);
+  const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const passwordRef = useRef(null);
+  const confirmRef = useRef(null);
+  const badLink = useRef(onBadLink);
+  useEffect(() => {
+    badLink.current = onBadLink;
+  }, [onBadLink]);
+
+  useEffect(() => {
+    let cancelled = false;
+    checkResetLink(resetToken)
+      .then((result) => {
+        if (!cancelled) setAccount(result?.email ?? null);
+      })
+      .catch((err) => {
+        if (!cancelled && err?.status === 400) badLink.current?.();
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [resetToken]);
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters.');
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      setErrors({ password: TOO_SHORT });
+      passwordRef.current?.focus();
       return;
     }
     if (password !== confirm) {
-      setError('The passwords do not match.');
+      setErrors({ confirm: 'The passwords do not match.' });
+      confirmRef.current?.focus();
       return;
     }
-    setError('');
+    setErrors({});
     setIsSubmitting(true);
     try {
-      await resetPassword(resetToken, password);
-      setDone(true);
+      const session = await resetPassword(resetToken, password);
+      onDone(session);
     } catch (err) {
-      setError(err?.message || 'Could not reset the password. Please try again.');
-    } finally {
+      if (err?.fieldErrors?.password) {
+        setErrors({ password: err.fieldErrors.password });
+      } else if (err?.status === 400) {
+        badLink.current?.();
+      } else {
+        setErrors({ form: err?.message || 'Could not reset the password. Please try again.' });
+      }
       setIsSubmitting(false);
     }
   }
 
-  if (done) {
-    return (
-      <section className="panel" aria-label="Password reset">
-        <p role="status">Your password has been changed. Sign in with the new one.</p>
-        <button type="button" onClick={onDone}>Go to sign in</button>
-      </section>
-    );
-  }
-
   return (
-    <section className="panel" aria-label="Choose a new password">
-      <h2>Choose a new password</h2>
-      <form onSubmit={handleSubmit} aria-label="Set a new password" className="stack">
-        <label>
-          New password
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
-        </label>
-        <label>
-          Confirm new password
-          <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
-        </label>
-        {error && <p role="alert" className="error">{error}</p>}
-        <button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Saving…' : 'Set new password'}
-        </button>
-      </form>
-    </section>
+    <form onSubmit={handleSubmit} aria-label="Set a new password" className="account-form" noValidate>
+      <p className="muted small">{account ? `For ${account}. ` : ''}Your other devices will be signed out.</p>
+      {/* Tells a password manager which account the new password belongs to. */}
+      <input type="text" className="sr-only" aria-hidden="true" tabIndex={-1} autoComplete="username" value={account ?? ''} readOnly />
+      <PasswordField
+        label="New password"
+        value={password}
+        onChange={(value) => {
+          setPassword(value);
+          setErrors({});
+        }}
+        isNew
+        inputRef={passwordRef}
+        error={errors.password}
+      />
+      <PasswordField
+        label="Confirm new password"
+        value={confirm}
+        onChange={(value) => {
+          setConfirm(value);
+          setErrors({});
+        }}
+        isConfirm
+        inputRef={confirmRef}
+        error={errors.confirm}
+      />
+      {errors.form && (
+        <p role="alert" className="error">
+          {errors.form}
+        </p>
+      )}
+      <button type="submit" className="button button--primary" disabled={isSubmitting}>
+        {isSubmitting ? 'Saving…' : 'Set new password'}
+      </button>
+    </form>
   );
 }
 
