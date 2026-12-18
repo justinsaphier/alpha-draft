@@ -8,6 +8,7 @@ import { useLeagueList } from '../leagues/useLeagueList.js';
 import JoinLeaguePage from '../pages/JoinLeaguePage.jsx';
 import NotFoundPage from '../pages/NotFoundPage.jsx';
 import ResetPasswordPage from '../pages/ResetPasswordPage.jsx';
+import UnsubscribePage from '../pages/UnsubscribePage.jsx';
 import { RequireAdmin, RequireAuth } from './guards.jsx';
 import HomeRoute from './HomeRoute.jsx';
 import { forgetLeague, readLastLeagueId } from './lastLeague.js';
@@ -41,6 +42,14 @@ function AppRoutes() {
           element={
             <Screen title="Reset your password">
               <ResetPasswordPage />
+            </Screen>
+          }
+        />
+        <Route
+          path="unsubscribe"
+          element={
+            <Screen title="Email settings">
+              <UnsubscribePage />
             </Screen>
           }
         />

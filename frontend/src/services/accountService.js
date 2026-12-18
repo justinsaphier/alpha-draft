@@ -17,5 +17,21 @@ export const refreshSession = (token) => call('/auth/refresh', { method: 'POST',
 
 // No token: these are for players who cannot sign in.
 export const requestPasswordReset = (email) => call('/auth/forgot-password', { method: 'POST', body: { email } });
+// Whether a reset link still works, and whose it is: { email }. Throws a 400 for a used or expired one.
+export const checkResetLink = (token) => call('/auth/reset-password/check', { method: 'POST', body: { token } });
+// Sets the password and answers with a session, like a sign-in (null from an older backend).
 export const resetPassword = (token, password) =>
   call('/auth/reset-password', { method: 'POST', body: { token, password } });
+
+// League emails: { preferences: [{ type, label, description, enabled }] }. changes is { TYPE: true|false }
+// and only touches the kinds it names.
+export const getNotifications = (token) => call('/profile/notifications', { token });
+export const updateNotifications = (changes, token) =>
+  call('/profile/notifications', { method: 'PUT', token, body: { preferences: changes } });
+
+// The link at the foot of a league email: no sign-in, its signed token is enough for that one switch.
+// Both answer { type, label, enabled }.
+export const unsubscribe = (linkToken) =>
+  call(`/auth/unsubscribe?token=${encodeURIComponent(linkToken)}`, { method: 'POST' });
+export const resubscribe = (linkToken) =>
+  call(`/auth/resubscribe?token=${encodeURIComponent(linkToken)}`, { method: 'POST' });
