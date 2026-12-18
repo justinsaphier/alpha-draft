@@ -30,7 +30,7 @@ import { LeagueScreen, Screen } from './Screen.jsx';
 //   /leagues/:id/settings      league settings
 //   /join/:inviteCode          invite link (works signed out)
 //   /how-to-play               the rules (works signed out)
-//   /trophies  /profile  /users/:userId  /stocks  /admin  /reset-password?token=…
+//   /trophies  /profile  /users/:userId  /stocks  /stocks/:ticker  /admin  /reset-password?token=…
 function AppRoutes() {
   return (
     <Routes>
@@ -126,6 +126,14 @@ function AppRoutes() {
             element={
               <Screen title="Stock pool">
                 <pages.StocksPage />
+              </Screen>
+            }
+          />
+          <Route
+            path="stocks/:ticker"
+            element={
+              <Screen title={stockTitle}>
+                <pages.StockDetailPage />
               </Screen>
             }
           />

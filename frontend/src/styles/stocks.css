@@ -1,0 +1,291 @@
+/* The stock pool, stock pages and the stock card. Tokens only, so both themes work. */
+
+/* Stock card (StockInsight) --------------------------------------------------------------------- */
+
+.stock-insight {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  text-align: left;
+}
+
+.stock-insight--compact {
+  gap: 12px;
+}
+
+.stock-insight__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.stock-insight__who {
+  min-width: 0;
+}
+
+.stock-insight__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  color: var(--text-h);
+  font-size: 1.2rem;
+  line-height: 1.3;
+}
+
+.stock-insight__name {
+  color: var(--text-h);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.stock-insight__price {
+  color: var(--text-h);
+  font-size: 1.1rem;
+  font-weight: 500;
+}
+
+.stock-insight__loading,
+.stock-insight__action {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stock-insight__summary {
+  color: var(--text-h);
+}
+
+.stock-insight__more {
+  align-self: flex-start;
+}
+
+.stock-insight .state {
+  padding: 20px;
+}
+
+.insight-label {
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.company-blurb {
+  line-height: 1.55;
+}
+
+.company-blurb__source {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.company-blurb__source a {
+  color: inherit;
+  text-underline-offset: 2px;
+}
+
+.company-blurb__none {
+  color: var(--muted);
+}
+
+/* Sparkline ------------------------------------------------------------------------------------- */
+
+.sparkline {
+  margin: 0;
+  color: var(--positive);
+}
+
+.sparkline--down {
+  color: var(--danger);
+}
+
+.sparkline__caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.sparkline__plot {
+  position: relative;
+  /* A finger moving along the line reads prices; moving up or down still scrolls the page. */
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+
+.sparkline__plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.sparkline__dot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: currentColor;
+  box-sizing: content-box;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.sparkline-empty {
+  padding: 14px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+/* Returns --------------------------------------------------------------------------------------- */
+
+.return-chips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.return-chips__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.return-chips dt {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.return-chips abbr {
+  text-decoration: none;
+}
+
+.return-chips dd {
+  margin: 0;
+  color: var(--text-h);
+  font-size: 0.88rem;
+}
+
+.return-chips dd.pos {
+  color: var(--positive);
+}
+
+.return-chips dd.neg {
+  color: var(--danger);
+}
+
+/* Headlines ------------------------------------------------------------------------------------- */
+
+.headlines__list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.headlines__list a {
+  display: block;
+  color: var(--text-h);
+  line-height: 1.4;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.headlines__list a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.headlines__meta {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.headlines p {
+  margin-bottom: 6px;
+}
+
+/* Who owns a stock ------------------------------------------------------------------------------ */
+
+.owner-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-h);
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+a.owner-chip:hover {
+  border-color: var(--accent);
+}
+
+.owner-chip--free {
+  border-color: transparent;
+  background: var(--positive-soft);
+  color: var(--positive);
+}
+
+.owner-chip__dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.owner-chip__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.owner-chip__you {
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+@media (max-width: 720px) {
+  .stock-insight__more,
+  .headlines__more {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 44px;
+  }
+
+  .headlines__list a {
+    padding: 4px 0;
+  }
+}
