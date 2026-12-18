@@ -1,233 +1,320 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import CallControls from '../components/teams/CallControls.jsx';
+import CallPill from '../components/teams/CallPill.jsx';
+import CallResults from '../components/teams/CallResults.jsx';
+import LockCountdown from '../components/teams/LockCountdown.jsx';
+import MonthStrip from '../components/teams/MonthStrip.jsx';
+import WhatIfCard from '../components/teams/WhatIfCard.jsx';
 import { useToast } from '../components/toast/useToast.js';
+import { Return } from '../components/trades/pieces.jsx';
+import EmptyState from '../components/ui/EmptyState.jsx';
+import ErrorState from '../components/ui/ErrorState.jsx';
+import { PageSkeleton, SkeletonText } from '../components/ui/Skeleton.jsx';
+import useCallSheet from '../hooks/useCallSheet.js';
 import useLeague from '../hooks/useLeague.js';
+import { LiveBadge, LivePrice, useLiveQuotes } from '../live/index.js';
 import { paths } from '../routes/paths.js';
-import { getCalls, saveCalls } from '../services/leagueService.js';
+import { defaultCallsMonth, monthFromParam, monthItems, pointsTone, scoreSheet } from '../utils/calls.js';
 import { formatPrice } from '../utils/format.js';
+import { fmtPts } from '../utils/points.js';
+import '../styles/teams.css';
+import '../styles/trades.css';
 
-// The month whose calls you set now: the first month before the season, otherwise the month after the live one.
-function defaultMonth(summary) {
-  switch (summary.status) {
-    case 'PRESEASON':
-      return 0;
-    case 'IN_SEASON':
-      return Math.min(summary.currentMonth + 1, summary.monthLabels.length - 1);
-    case 'COMPLETE':
-      return summary.monthLabels.length - 1;
-    default:
-      return 0;
-  }
-}
+const NO_TICKERS = [];
 
-// Long or short on each roster stock, plus one 2x pick. Calls for a month are set during the month
-// before it and lock when it starts; a month you do not submit carries over last month's calls.
+// Your calls, month by month (/leagues/:id/calls?month=3). The open month saves as you change it;
+// months that have started show how each call is doing or did.
 function CallsPage({ leagueId, token, onUnauthorized }) {
-  const { summary, refresh, isLoading } = useLeague(leagueId, token, onUnauthorized);
-  const toast = useToast();
-  // The month tab picked; until one is picked, the month whose calls are open now.
-  const [chosenMonth, setMonth] = useState(null);
-  const month = chosenMonth ?? (summary ? defaultMonth(summary) : null);
-  const [sheet, setSheet] = useState(null);
-  const [directions, setDirections] = useState({});
-  const [levered, setLevered] = useState(null);
-  const [error, setError] = useState(null);
-  const [isBusy, setIsBusy] = useState(false);
-  const nextChange = sheet?.label;
-
-  useEffect(() => {
-    if (month === null || !summary?.myTeam) {
-      return undefined;
-    }
-    let cancelled = false;
-    getCalls(leagueId, month, token)
-      .then((next) => {
-        if (cancelled) return;
-        setSheet(next);
-        // Every roster stock starts as Long, the same default the screen shows, unless the server has a call for it.
-        const saved = Object.fromEntries(next.picks.map((p) => [p.ticker, p.direction]));
-        setDirections(Object.fromEntries(summary.myTeam.roster.map((r) => [r.ticker, saved[r.ticker] ?? 'LONG'])));
-        setLevered(next.levered);
-        setError(null);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err.message);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [month, token, summary?.myTeam]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { summary, standings, error, isLoading, refresh } = useLeague(leagueId, token, onUnauthorized);
+  const [params, setParams] = useSearchParams();
 
   if (isLoading && !summary) {
-    return <p className="loading">Loading your calls…</p>;
+    return <PageSkeleton label="Loading your calls…" />;
   }
-  if (!summary?.myTeam) {
-    return <p className="empty">Calls are for league members. {summary?.myRequest ? 'Your join request is pending.' : 'Join the league first.'}</p>;
+  if (!summary) {
+    return <ErrorState as="h1" title="Could not load your calls" message={error} onRetry={refresh} />;
+  }
+  if (!summary.myTeam) {
+    return (
+      <EmptyState
+        as="h1"
+        title="Calls are for league members"
+        action={
+          <Link className="button" to={paths.leagueHome(leagueId)}>
+            Go to the league
+          </Link>
+        }
+      >
+        {summary.myRequest === 'PENDING' ? 'Your request to join is waiting for an answer.' : 'You don’t have a team in this league.'}
+      </EmptyState>
+    );
+  }
+  if (summary.status === 'REGISTRATION' || summary.status === 'DRAFTING') {
+    return (
+      <EmptyState
+        as="h1"
+        title="Calls open after the draft"
+        action={
+          <Link className="button button--primary" to={paths.draft(leagueId)}>
+            Go to the draft room
+          </Link>
+        }
+      >
+        Draft your six stocks first. Then call each one long or short for {summary.monthLabels[0]}, and put 2x on one of them.
+      </EmptyState>
+    );
   }
 
-  const roster = summary.myTeam.roster;
-  const editable = Boolean(sheet?.editable);
-  const priceOf = (ticker) => roster.find((r) => r.ticker === ticker)?.price;
-  // A locked month shows its start close and its end close (today's close while the month is live).
-  const locked = Boolean(sheet?.locked);
-  const pickOf = (ticker) => sheet?.picks?.find((p) => p.ticker === ticker);
-  const endOf = (ticker) => pickOf(ticker)?.endPrice ?? priceOf(ticker);
-  const finished = locked && Boolean(sheet?.picks?.some((p) => p.endPrice != null));
-  const returnOf = (ticker) => {
-    const start = Number(pickOf(ticker)?.startPrice);
-    const end = Number(endOf(ticker));
-    return start > 0 && end > 0 ? ((end - start) / start) * 100 : null;
-  };
+  const month = monthFromParam(params.get('month'), summary.monthLabels.length) ?? defaultCallsMonth(summary);
+  const row = standings.find((r) => r.teamId === summary.myTeam.id);
+  const chooseMonth = (index) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.set('month', String(index + 1));
+        return next;
+      },
+      { replace: true },
+    );
+  return (
+    <div className="calls">
+      <div className="team-page__title">
+        <div>
+          <h1>My calls</h1>
+          <p className="muted">
+            Long if you think a stock will rise, short if it will fall. The 2x stock counts double.
+          </p>
+        </div>
+        <LiveBadge />
+      </div>
+      <MonthStrip items={monthItems(summary, row)} value={month} onChange={chooseMonth} />
+      <MonthCalls key={month} leagueId={leagueId} summary={summary} month={month} token={token} />
+    </div>
+  );
+}
 
-  async function run(action, success) {
-    setIsBusy(true);
+function MonthCalls({ leagueId, summary, month, token }) {
+  const calls = useCallSheet(leagueId, month, token);
+  const { sheet, error, isLoading, reload } = calls;
+  if (error) {
+    return <ErrorState title="Could not load these calls" message={error} onRetry={reload} />;
+  }
+  if (isLoading || !sheet) {
+    return (
+      <section className="panel" role="status">
+        <span className="sr-only">Loading {summary.monthLabels[month]} calls…</span>
+        <SkeletonText lines={6} />
+      </section>
+    );
+  }
+  if (sheet.state === 'LOCKED') {
+    return <LockedMonth leagueId={leagueId} summary={summary} sheet={sheet} token={token} />;
+  }
+  if (!sheet.editable) {
+    return <LaterMonth leagueId={leagueId} summary={summary} sheet={sheet} />;
+  }
+  return <OpenMonth leagueId={leagueId} summary={summary} calls={calls} />;
+}
+
+// The banner over the open month: where the calls stand, in one line, and what that means.
+function openStatus(calls, summary) {
+  const { sheet, saving } = calls;
+  const previous = sheet.month > 0 ? summary.monthLabels[sheet.month - 1] : null;
+  if (saving === 'failed') {
+    return { tone: 'bad', title: 'Not saved', text: calls.saveError };
+  }
+  if (sheet.state === 'SUBMITTED') {
+    return { tone: 'good', title: 'Submitted', text: 'You’re set. You can still change these until they lock.' };
+  }
+  if (sheet.state === 'DRAFT' || saving !== 'idle') {
+    return {
+      tone: 'open',
+      title: 'Draft',
+      text: calls.levered
+        ? 'Saved as you go. Submit when you’re happy; if you forget, the saved calls count.'
+        : 'Pick a 2x stock, then submit.',
+    };
+  }
+  return previous
+    ? { tone: 'open', title: `Carried over from ${previous}`, text: 'Change what you like and submit. If you do nothing, these calls count again.' }
+    : { tone: 'open', title: 'Not set yet', text: 'Call each stock long or short, pick your 2x, and submit.' };
+}
+
+const SAVING_TEXT = { idle: '', waiting: 'Unsaved changes…', saving: 'Saving…', saved: 'Saved', failed: 'Not saved' };
+
+function OpenMonth({ leagueId, summary, calls }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(null);
+  const [error, setError] = useState(null);
+  const { sheet, directions, levered, saving, notice } = calls;
+  const status = openStatus(calls, summary);
+  const shorts = sheet.picks.filter((pick) => directions[pick.ticker] === 'SHORT').length;
+  const submitted = sheet.state === 'SUBMITTED';
+
+  async function run(name, action) {
+    setBusy(name);
     setError(null);
     try {
-      const next = await action();
-      setSheet(next);
-      toast.success(success);
-      await refresh();
+      await action();
     } catch (err) {
       setError(err.message);
     } finally {
-      setIsBusy(false);
+      setBusy(null);
     }
   }
 
-  return (
-    <div className="calls">
-      <div className="tabs" role="tablist" aria-label="Month">
-        {summary.monthLabels.map((label, index) => (
-          <button
-            key={label}
-            type="button"
-            role="tab"
-            aria-selected={month === index}
-            className={`tab ${month === index ? 'is-active' : ''}`}
-            onClick={() => setMonth(index)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+  const submit = () =>
+    run('submit', async () => {
+      if (await calls.submit()) toast.success(`${sheet.label} calls submitted. Good luck!`);
+    });
+  const copy = () =>
+    run('copy', async () => {
+      const before = await calls.copyPrevious();
+      toast.info(`Copied your ${summary.monthLabels[sheet.month - 1]} calls.`, {
+        action: { label: 'Undo', onClick: () => calls.setCalls(before.directions, before.levered) },
+      });
+    });
 
-      <section className="panel">
-        <div className="panel__head">
-          <h2>{summary.monthLabels[month] ?? ''} calls</h2>
-          {sheet && (
-            <span className={`pill ${editable ? 'pill--open' : 'pill--locked'}`}>
-              {editable ? `Open until ${nextChange} starts` : 'Locked'}
-            </span>
+  return (
+    <section className="panel call-sheet" aria-label={`${sheet.label} calls`}>
+      <div className={`call-status call-status--${status.tone}`}>
+        <div className="call-status__text">
+          <h2 className="call-status__title">
+            {sheet.label}: {status.title}
+          </h2>
+          <p>{status.text}</p>
+        </div>
+        <LockCountdown locksAt={sheet.locksAt} preseason={summary.status === 'PRESEASON'} />
+      </div>
+      {notice && (
+        <p className="notice" role="alert">
+          {notice}
+        </p>
+      )}
+      <ul className="call-list">
+        {sheet.picks.map((pick) => (
+          <li key={pick.ticker} className={`call-row ${levered === pick.ticker ? 'is-levered' : ''}`}>
+            <div className="call-row__stock">
+              <p className="call-row__name">
+                <Link className="ticker-link mono strong" to={paths.stock(leagueId, pick.ticker)}>
+                  {pick.ticker}
+                </Link>{' '}
+                <span>{pick.name}</span>
+              </p>
+              <p className="call-row__facts">
+                <LivePrice ticker={pick.ticker} showPercent placeholder={formatPrice(pick.price) || 'No price yet'} />
+                {pick.return1m != null && <Return value={pick.return1m} label="1M" />}
+                <span className="muted small">{pick.sector}</span>
+              </p>
+              {pick.replaces && (
+                <p className="call-row__new">
+                  New for {sheet.label}, replacing {pick.replaces}
+                </p>
+              )}
+            </div>
+            <CallControls
+              ticker={pick.ticker}
+              name={`levered-${sheet.month}`}
+              direction={directions[pick.ticker]}
+              levered={levered === pick.ticker}
+              onDirection={calls.setDirection}
+              onLever={calls.setLevered}
+            />
+          </li>
+        ))}
+      </ul>
+      {error && (
+        <p className="notice notice--error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="call-bar">
+        <p className="call-bar__summary">
+          <span>
+            {sheet.picks.length - shorts} long · {shorts} short · {levered ? `2x ${levered}` : 'no 2x yet'}
+          </span>
+          <span className={`call-bar__saved ${saving === 'failed' ? 'neg' : 'muted'}`} role="status">
+            {SAVING_TEXT[saving]}
+          </span>
+        </p>
+        <div className="call-bar__buttons">
+          {sheet.month > 0 && (
+            <button type="button" className="button button--quiet" disabled={busy !== null} onClick={copy}>
+              Copy last month
+            </button>
+          )}
+          {saving === 'failed' ? (
+            <button type="button" className="button button--primary" onClick={calls.retrySave}>
+              Try saving again
+            </button>
+          ) : (
+            <button type="button" className="button button--primary" disabled={busy !== null || !levered || submitted} onClick={submit}>
+              {busy === 'submit' ? 'Submitting…' : submitted ? 'Submitted ✓' : 'Submit calls'}
+            </button>
           )}
         </div>
-        {!editable && sheet && (
-          <p className="muted">
-            {sheet.locked ? 'This month has started, so these calls are final.' : 'Calls for this month are not open yet.'}
-          </p>
-        )}
-        {editable && (
-          <p className="muted small">
-            Change your calls as often as you like. They lock when {nextChange} starts.
-          </p>
-        )}
+      </div>
+    </section>
+  );
+}
 
-        <div className="table-wrap">
-          <table className="calls-table">
-            <thead>
-              <tr>
-                <th>Ticker</th>
-                <th>Company</th>
-                {locked ? (
-                  <>
-                    <th className="num">Start</th>
-                    <th className="num">{finished ? 'End' : 'Now'}</th>
-                    <th className="num">Return</th>
-                  </>
-                ) : (
-                  <th className="num">Close</th>
-                )}
-                <th>Call</th>
-                <th className="center">2x</th>
-              </tr>
-            </thead>
-            <tbody>
-              {roster.map((row) => {
-                const dir = directions[row.ticker] ?? 'LONG';
-                return (
-                  <tr key={row.ticker}>
-                    <td className="mono strong">
-                      <Link className="ticker-link" to={paths.stock(leagueId, row.ticker)}>
-                        {row.ticker}
-                      </Link>
-                    </td>
-                    <td>{row.name}</td>
-                    {locked ? (
-                      <>
-                        <td className="num">{formatPrice(pickOf(row.ticker)?.startPrice) || '—'}</td>
-                        <td className="num">{formatPrice(endOf(row.ticker)) || '—'}</td>
-                        <td className={`num ${(returnOf(row.ticker) ?? 0) >= 0 ? 'pos' : 'neg'}`}>
-                          {returnOf(row.ticker) == null
-                            ? '—'
-                            : `${returnOf(row.ticker) >= 0 ? '+' : ''}${returnOf(row.ticker).toFixed(2)}%`}
-                        </td>
-                      </>
-                    ) : (
-                      <td className="num">{formatPrice(priceOf(row.ticker)) || '—'}</td>
-                    )}
-                    <td>
-                      {editable ? (
-                        <div className="segmented" role="group" aria-label={`Call for ${row.ticker}`}>
-                          {['LONG', 'SHORT'].map((option) => (
-                            <button
-                              key={option}
-                              type="button"
-                              aria-pressed={dir === option}
-                              className={dir === option ? 'is-on' : ''}
-                              onClick={() => setDirections((cur) => ({ ...cur, [row.ticker]: option }))}
-                            >
-                              {option === 'LONG' ? 'Long' : 'Short'}
-                            </button>
-                          ))}
-                        </div>
-                      ) : (
-                        <span className={`pill ${dir === 'LONG' ? 'pill--long' : 'pill--short'}`}>
-                          {dir === 'LONG' ? 'Long' : 'Short'}
-                        </span>
-                      )}
-                    </td>
-                    <td className="center">
-                      <input
-                        type="radio"
-                        name="levered"
-                        aria-label={`2x on ${row.ticker}`}
-                        disabled={!editable}
-                        checked={levered === row.ticker}
-                        onChange={() => setLevered(row.ticker)}
-                      />
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-
-        {editable && (
-          <div className="actions">
-            <button
-              type="button"
-              className="button button--primary"
-              disabled={isBusy || !levered}
-              onClick={() => run(() => saveCalls(leagueId, month, directions, levered, token), `Saved. You can change these until ${nextChange} starts.`)}
-            >
-              Save calls
-            </button>
-            {!levered && <span className="muted small">Pick one 2x call to save.</span>}
+function LockedMonth({ leagueId, summary, sheet, token }) {
+  const quotes = useLiveQuotes(sheet.finished ? NO_TICKERS : sheet.picks.map((pick) => pick.ticker));
+  const { rows, total } = scoreSheet(sheet, quotes);
+  const previous = sheet.month > 0 ? summary.monthLabels[sheet.month - 1] : null;
+  return (
+    <>
+      <section className="panel">
+        <div className={`call-status ${sheet.finished ? '' : 'call-status--good'}`}>
+          <div className="call-status__text">
+            <h2 className="call-status__title">
+              {sheet.label}: {sheet.finished ? 'Final' : 'Live'}
+            </h2>
+            <p>
+              {sheet.carriedOver
+                ? previous
+                  ? `You didn’t submit calls for this month, so your ${previous} calls carried over.`
+                  : 'You didn’t submit calls for this month, so every stock went long.'
+                : sheet.finished
+                  ? 'These calls are locked and scored.'
+                  : 'These calls are locked. Points move with the market until the month ends.'}
+            </p>
           </div>
-        )}
-        {error && <p className="notice notice--error" role="alert">{error}</p>}
+          <span className={`call-status__points mono ${pointsTone(total)}`}>{fmtPts(total)}</span>
+        </div>
+        <CallResults leagueId={leagueId} sheet={sheet} rows={rows} total={total} />
       </section>
-    </div>
+      {sheet.finished && (
+        <WhatIfCard leagueId={leagueId} teamId={summary.myTeam.id} month={sheet.month} token={token} mine />
+      )}
+    </>
+  );
+}
+
+function LaterMonth({ leagueId, summary, sheet }) {
+  return (
+    <section className="panel">
+      <div className="call-status">
+        <div className="call-status__text">
+          <h2 className="call-status__title">{sheet.label}: Not open yet</h2>
+          <p>Calls for {sheet.label} open when {summary.monthLabels[sheet.month - 1]} starts. This is the roster you will have.</p>
+        </div>
+      </div>
+      <ul className="call-list">
+        {sheet.picks.map((pick) => (
+          <li key={pick.ticker} className="call-row">
+            <p className="call-row__name">
+              <Link className="ticker-link mono strong" to={paths.stock(leagueId, pick.ticker)}>
+                {pick.ticker}
+              </Link>{' '}
+              <span>{pick.name}</span>
+            </p>
+            {pick.direction ? <CallPill direction={pick.direction} levered={pick.levered} /> : null}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
