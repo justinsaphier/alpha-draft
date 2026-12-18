@@ -14,6 +14,9 @@ public interface TeamRepository extends JpaRepository<Team, Long> {
 
     List<Team> findByLeagueIdAndStatusIn(int leagueId, Collection<TeamStatus> statuses);
 
+    // The teams with these statuses in every league, for the league list.
+    List<Team> findByStatusIn(Collection<TeamStatus> statuses);
+
     List<Team> findByLeagueIdAndStatusOrderByRequestedAtAsc(int leagueId, TeamStatus status);
 
     List<Team> findByLeagueId(int leagueId);
