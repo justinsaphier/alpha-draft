@@ -47,7 +47,11 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
     "spring.datasource.password=",
     "app.jwt.secret=test-secret-that-is-at-least-thirty-two-bytes-long",
     "app.jwt.expiration-minutes=60",
-    "app.live.max-streams-per-user=2"
+    "app.live.max-streams-per-user=2",
+    // Live prices are off in tests (src/test/resources/config). On, but with the key blanked here
+    // (these properties outrank skeleton/.env and the environment), the app must fall back to none.
+    "app.live.enabled=true",
+    "finnhub.api-key="
 })
 @AutoConfigureMockMvc
 class LivePriceControllerTest {

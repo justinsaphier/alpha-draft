@@ -36,6 +36,9 @@ import org.springframework.test.context.ActiveProfiles;
     "spring.datasource.password=",
     "app.jwt.secret=test-secret-that-is-at-least-thirty-two-bytes-long",
     "app.jwt.expiration-minutes=60",
+    // Live prices are off in tests (src/test/resources/config); the dev profile only ever
+    // simulates, so turning them on here cannot reach Finnhub.
+    "app.live.enabled=true",
     "app.live.simulated.seed=42"
 })
 @ActiveProfiles("dev")
