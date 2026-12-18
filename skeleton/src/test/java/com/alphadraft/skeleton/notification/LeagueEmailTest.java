@@ -47,7 +47,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
-// League emails from the event to the inbox: one a day of each kind, combined when several wait, never
+// League emails from the event to the inbox: spaced out by kind, combined when several wait, never
 // after the player turned that kind off, and reminders that go out once.
 @SpringBootTest(properties = {
     "spring.datasource.url=jdbc:h2:mem:league-email-test;DB_CLOSE_DELAY=-1",
@@ -140,7 +140,7 @@ class LeagueEmailTest {
     }
 
     @Test
-    void newsThatArrivesTogetherIsOneEmailAndLaterNewsWaitsForTheNextDay() {
+    void tradeNewsThatArrivesTogetherIsOneEmailAndLaterNewsWaitsAnHour() {
         account("trader@example.com");
         Team team = acceptedTeam(league("Trade League", null), "trader@example.com");
 
@@ -158,16 +158,55 @@ class LeagueEmailTest {
         assertTrue(first.body().contains("You get NVDA.") && first.body().contains("You give GS."));
         assertTrue(first.body().contains("https://alphadraft.example/leagues/" + team.getLeagueId() + "/trades"));
 
-        later(Duration.ofHours(3));
+        later(Duration.ofMinutes(30));
         notifications.rosterMove(team, "Trade League: your trade was vetoed", "Both rosters stay as they were.");
         later(Duration.ofMinutes(1));
         center.flush();
-        assertEquals(1, OUTBOX.size(), "one email of a kind a day");
+        assertEquals(1, OUTBOX.size(), "one trade email an hour");
 
-        later(Duration.ofHours(21));
+        later(Duration.ofMinutes(30));
         center.flush();
-        assertEquals(2, OUTBOX.size(), "the veto was kept for the next day's email");
+        assertEquals(2, OUTBOX.size(), "offers expire, so trade news never waits a day");
         assertEquals("Trade League: your trade was vetoed", OUTBOX.get(1).subject());
+    }
+
+    @Test
+    void resultsWaitForTheNextDay() {
+        account("scored@example.com");
+        Team team = acceptedTeam(league("Results League", null), "scored@example.com");
+        notifications.monthScored("Results League", team, "January", 3, 1, 6, null);
+        later(Duration.ofMinutes(1));
+        center.flush();
+        assertEquals(1, OUTBOX.size());
+
+        notifications.monthScored("Results League", team, "February", 4, 1, 6, null);
+        later(Duration.ofHours(23));
+        center.flush();
+        assertEquals(1, OUTBOX.size(), "one a day");
+        later(Duration.ofHours(1));
+        center.flush();
+        assertEquals(2, OUTBOX.size(), "kept for the next day's email");
+    }
+
+    @Test
+    void aSlowDraftEmailsEveryTurnOnceAndLeavesTheDailyLimitToFastDrafts() {
+        account("slow@example.com");
+        Team team = acceptedTeam(league("Slow League", null), "slow@example.com");
+
+        notifications.yourPick("Slow League", team, "Technology", 3600, 101);
+        notifications.yourPick("Slow League", team, "Technology", 3600, 101);
+        assertEquals(1, OUTBOX.size(), "the same turn is told once");
+        assertTrue(OUTBOX.get(0).body().contains("within 1 hour."), OUTBOX.get(0).body());
+        assertFalse(OUTBOX.get(0).body().contains("one email a day"));
+
+        later(Duration.ofMinutes(10));
+        notifications.yourPick("Slow League", team, "Energy / Materials", 3600, 102);
+        assertEquals(2, OUTBOX.size(), "the next turn counts too, however soon");
+
+        notifications.yourPick("Fast League", team, "Technology", 90, 103);
+        assertEquals(3, OUTBOX.size(), "a slow draft does not use up the fast draft's email");
+        notifications.yourPick("Fast League", team, "Energy / Materials", 90, 104);
+        assertEquals(3, OUTBOX.size());
     }
 
     @Test
@@ -175,12 +214,12 @@ class LeagueEmailTest {
         account("picker@example.com");
         Team team = acceptedTeam(league("Pick League", null), "picker@example.com");
 
-        notifications.yourPick("Pick League", team, "Technology", 90);
+        notifications.yourPick("Pick League", team, "Technology", 90, 1);
         assertEquals(1, OUTBOX.size());
         assertTrue(OUTBOX.get(0).body().contains("within 90 seconds"));
 
         later(Duration.ofMinutes(20));
-        notifications.yourPick("Pick League", team, "Energy / Materials", 90);
+        notifications.yourPick("Pick League", team, "Energy / Materials", 90, 2);
         later(Duration.ofHours(30));
         center.flush();
         assertEquals(1, OUTBOX.size(), "nobody wants to hear about a pick a day late");
@@ -219,7 +258,7 @@ class LeagueEmailTest {
         later(Duration.ofHours(25));
         notifications.leagueWon("Quiet League", team, 12.5);
         assertEquals(1, OUTBOX.size());
-        notifications.yourPick("Quiet League", team, "Technology", 90);
+        notifications.yourPick("Quiet League", team, "Technology", 90, 3);
         assertEquals(2, OUTBOX.size(), "other kinds still arrive");
 
         mockMvc.perform(get("/profile/notifications").header(HttpHeaders.AUTHORIZATION, bearer(user)))

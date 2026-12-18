@@ -87,7 +87,7 @@ Every demo account's password is `alphadraft`:
 | Demo league | Phase | What it shows |
 | :---- | :---- | :---- |
 | Rookie Open | Sign-ups | Three players in, seats open, Emery's request waiting for Blake, its commissioner, the draft about a day away |
-| Draft Night | Draft | Round 2 under way and Alex on the clock with an hour to pick (if the hour runs out the app picks for him and the clock moves on, as it would for anyone) |
+| Draft Night | Draft | Round 2 under way and Alex on the clock with an hour to pick (if the hour runs out the app picks for them, from their queue first, and the clock moves on, as it would for anyone). Alex has a queue ready; Blake and Casey draft automatically |
 | Wall Street Showdown | Season | A six-month season three months in: scored months, live scores for this month, calls for next month sent by everyone but Alex, a trade offer waiting for Alex, a finished trade and a stock on waivers |
 | Founders Cup | Complete | A finished three-month season with standings and Casey's trophy |
 
@@ -136,7 +136,7 @@ Password resets and league emails need an email provider. Without one the site s
 
 If you own a domain, Resend works the same way: verify the domain there and set `MAIL_PROVIDER=resend` and `RESEND_API_KEY`. Mail sent from your own domain is also less likely to land in spam.
 
-Emails are sent in the background with a few retries, and waiting reset emails are lost if the backend restarts. Players choose which league emails they get under **Profile → Email notifications**, and get at most one of each kind a day. Every league email has an unsubscribe link, signed with `JWT_SECRET`; changing that secret breaks the links in old emails.
+Emails are sent in the background with a few retries, and waiting reset emails are lost if the backend restarts. Players choose which league emails they get under **Profile → Email notifications**, and get at most one of each kind a day. Two exceptions: trade emails can come once an hour, because offers expire, and a draft with a pick timer of an hour or more sends one email for each of your turns. Every league email has an unsubscribe link, signed with `JWT_SECRET`; changing that secret breaks the links in old emails.
 
 **What's implemented now:**
 
@@ -258,7 +258,7 @@ Start the backend and frontend as in [Run it locally in two minutes](#run-it-loc
 
 1. Any player can **create a league** and becomes its **commissioner**. They pick the name, size (6–10 teams), first month, length (1 to 12 months), pick timer and, if they like, a draft day.
 2. Friends join straight away with the **invite link** (or its code). Anyone else can ask to join an open league, and the commissioner accepts or declines. Bot teams fill the empty seats when the draft starts.
-3. The **draft** starts by itself at the set time, or when the commissioner starts it. Bots pick on their turns; players pick in the Draft room.
+3. The **draft** starts by itself at the set time, or when the commissioner starts it. Bots pick on their turns; players pick in the Draft room, where they can also line up a **queue** of favourites. If a player's time runs out, the first queued stock that fits the round is drafted for them, or a random one if none fits. **Autodraft** makes a player's picks the same way, as soon as they come up.
 4. After the draft the commissioner **starts the season**.
 5. Each month, players set long or short on every roster stock and one 2x pick, then submit. Calls lock when the month starts; a player who does not submit carries over last month's calls. Bots submit random calls.
 6. Each month closes by itself once it is over and its prices are in. The commissioner can also close it, or correct a price by hand; corrections are recorded in the league's log.
@@ -286,7 +286,7 @@ Points per month = sum over the roster of (±return % × 2 for the 2x pick), wit
 - Stocks: `model/Stock.java`. Each stock may belong to a player (`@ManyToOne User draftedBy`).
 - Users: `model/User.java`.
 - Daily closing prices: `model/DailyPrice.java`. `@ManyToOne Stock` (read-only association over the stored `stock_id`).
-- League: `league/League.java`, `league/Team.java`, `league/DraftPick.java`, `league/CallSheet.java`, `league/CallPick.java`, `league/PriceSnapshot.java`, `league/LeagueAudit.java`. Draft picks and call rows reach their team with `@ManyToOne Team`; price snapshots reach their stock with `@ManyToOne Stock`.
+- League: `league/League.java`, `league/Team.java`, `league/DraftPick.java`, `league/CallSheet.java`, `league/CallPick.java`, `league/PriceSnapshot.java`, `league/LeagueAudit.java`, `league/DraftQueueEntry.java`, `league/AutodraftTeam.java`. Draft picks and call rows reach their team with `@ManyToOne Team`; price snapshots reach their stock with `@ManyToOne Stock`.
 - Relationship test: `skeleton/src/test/java/com/alphadraft/skeleton/league/LeagueRelationshipsTest.java`.
 
 **Sign-up and sign-in (through the backend only)**

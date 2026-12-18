@@ -10,7 +10,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 
 // One piece of league news for one player: waiting (sentAt null) or already emailed. Kept in the
-// database so the one-email-a-day rule and "already reminded" survive a restart. Old rows are deleted.
+// database so the gap between two emails of a kind and "already reminded" survive a restart. Old rows are deleted.
 @Entity
 @Table(name = "notification_emails", indexes = {
     @Index(name = "idx_notification_emails_user", columnList = "userId, kind"),
@@ -47,16 +47,21 @@ public class NotificationEmail {
 
     private Instant sentAt;
 
+    // Sent whatever else went out lately, and not counted when deciding whether other news may be sent.
+    // Null (rows from before this existed) means false.
+    private Boolean everyTime;
+
     protected NotificationEmail() {
     }
 
     public NotificationEmail(long userId, NotificationType type, String subject, String body, String onceKey,
-                             Instant createdAt) {
+                             boolean everyTime, Instant createdAt) {
         this.userId = userId;
         this.kind = type.name();
         this.subject = cut(subject, MAX_SUBJECT);
         this.body = cut(body, MAX_BODY);
         this.onceKey = onceKey;
+        this.everyTime = everyTime;
         this.createdAt = createdAt;
     }
 
@@ -74,6 +79,7 @@ public class NotificationEmail {
     public String getSubject() { return subject; }
     public String getBody() { return body; }
     public String getOnceKey() { return onceKey; }
+    public boolean isEveryTime() { return Boolean.TRUE.equals(everyTime); }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getSentAt() { return sentAt; }
 }
