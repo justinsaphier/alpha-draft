@@ -23,9 +23,9 @@ record Recap(List<Headline> headlines, List<TeamMonth> table, List<Call> best, L
     }
 
     // rank is for this month alone; seasonRank, seasonPoints and move are the table after it. right is
-    // how many of the team's calls scored.
+    // how many of the team's calls scored; best and worst are its own, null when it had no such call.
     record TeamMonth(int rank, long teamId, double points, Boolean beatMarket, int right, int calls, int seasonRank,
-                     double seasonPoints, int move) {
+                     double seasonPoints, int move, Call best, Call worst) {
     }
 
     record Award(String title, long teamId, Line line) {
@@ -72,7 +72,9 @@ record Recap(List<Headline> headlines, List<TeamMonth> table, List<Call> best, L
             LeagueHistory.Place place = after.get(team.id());
             table.add(new TeamMonth(rank, team.id(), points, market == null ? null : points > market.points(),
                     (int) calls.stream().filter(Call::right).count(), calls.size(), place.rank(), place.total(),
-                    before.get(team.id()).rank() - place.rank()));
+                    before.get(team.id()).rank() - place.rank(),
+                    calls.stream().filter(call -> call.points() > 0).max(byPoints).orElse(null),
+                    calls.stream().filter(call -> call.points() < 0).min(byPoints).orElse(null)));
         }
         Regret regret = regret(history, byTeam);
         return new Recap(headlines(history, month, table, market, best, worst, regret), table, best, worst,

@@ -139,7 +139,10 @@ class InsightsMathTest {
         assertEquals(List.of("EARLY", "FELL", "UP"), recap.best().stream().map(Call::ticker).toList());
         assertEquals(List.of("DOWN", "ROSE"), recap.worst().stream().map(Call::ticker).toList());
         Recap.TeamMonth bears = recap.table().get(3);
-        assertEquals(new Recap.TeamMonth(4, 2, -26, false, 1, 2, 4, -16, -3), bears);
+        assertEquals(new Recap.TeamMonth(4, 2, -26, false, 1, 2, 4, -16, -3, bears.best(), bears.worst()), bears);
+        assertEquals("LATE", bears.best().ticker());
+        assertEquals("DOWN", bears.worst().ticker());
+        assertNull(recap.table().get(0).worst());
     }
 
     @Test
