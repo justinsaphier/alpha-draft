@@ -40,7 +40,10 @@ class InsightsApiTest extends MovesTestBase {
 
     @BeforeEach
     void freshPrices() {
+        // The tests share a server, and each has its own January. From back here, every month is recent.
+        clock.set("2026-11-10T15:00:00Z");
         market.onPrices(new PriceRefreshFinished(0));
+        clock.set("2026-12-10T15:00:00Z");
     }
 
     private ResultActions read(String email, Role role, String path) throws Exception {

@@ -106,7 +106,7 @@ public class LeagueInsightsService {
         Viewer viewer = require(leagueId, caller);
         LeagueHistory history = history(viewer.league());
         requireScored(history, month);
-        Recap recap = Recap.of(history, month, marketPoints(viewer.league(), month + 1).get(month));
+        Recap recap = Recap.of(history, month, marketPoints(viewer.league(), month, 1).get(0));
         return new RecapView(month, history.labels().get(month), history.labels().size(),
                 scoredAt(leagueId, history.scored()).get(month), viewer.teamId(), history.teams(), recap.headlines(),
                 recap.table(), recap.best(), recap.worst(), recap.awards(), recap.market(), recap.matchup(), recap.draft());
@@ -121,7 +121,7 @@ public class LeagueInsightsService {
         }
         int shown = month == null ? history.scored() - 1 : month;
         requireScored(history, shown);
-        List<Double> benchmark = marketPoints(viewer.league(), shown + 1);
+        List<Double> benchmark = marketPoints(viewer.league(), 0, shown + 1);
         List<PowerRankings.Row> rows = PowerRankings.of(history, shown, benchmark);
         List<MonthName> months = new ArrayList<>();
         for (int m = 0; m < history.scored(); m++) {
@@ -153,9 +153,9 @@ public class LeagueInsightsService {
         }
     }
 
-    private List<Double> marketPoints(League current, int months) {
+    private List<Double> marketPoints(League current, int from, int months) {
         return current.getFirstMonth() == null ? Collections.nCopies(months, null)
-                : market.points(LeagueService.parseMonth(current.getFirstMonth()), months);
+                : market.points(LeagueService.parseMonth(current.getFirstMonth()).plusMonths(from), months);
     }
 
     // When each month was scored, from the log. All unknown if the log does not have one line a month.

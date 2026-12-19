@@ -5,13 +5,12 @@ import com.alphadraft.skeleton.league.insights.LeagueHistory.Member;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.EnumSet;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 
 // Who is really the best team. Half the score is the season total, a quarter the latest month and a
 // quarter the all-play record. Each is the share of the league a team is ahead of, so one huge month
@@ -111,14 +110,14 @@ final class PowerRankings {
     private static List<Row> withBlurbs(LeagueHistory history, int month, List<Double> market, List<Row> rows) {
         Map<Long, Double> accuracy = new HashMap<>();
         rows.forEach(row -> accuracy.put(row.team().id(), accuracy(history, month, row.team().id())));
-        Set<Kind> used = EnumSet.noneOf(Kind.class);
+        Map<Kind, Integer> used = new EnumMap<>(Kind.class);
         List<Row> out = new ArrayList<>();
         for (Row row : rows) {
             Map<Kind, Line> fits = fitting(history, month, market, row, accuracy);
-            Kind chosen = fits.keySet().stream().filter(kind -> !used.contains(kind)).findFirst().orElse(Kind.PLAIN);
-            if (chosen != Kind.PLAIN) {
-                used.add(chosen);
-            }
+            // The first kind not used yet, then one used once; the plain line only when nothing else fits.
+            Kind chosen = fits.keySet().stream().filter(kind -> kind != Kind.PLAIN && used.getOrDefault(kind, 0) < 2)
+                    .min(Comparator.comparingInt(kind -> used.getOrDefault(kind, 0))).orElse(Kind.PLAIN);
+            used.merge(chosen, 1, Integer::sum);
             out.add(new Row(row.rank(), row.team(), row.score(), row.seasonPoints(), row.monthPoints(), row.allPlay(),
                     row.move(), row.standing(), fits.get(chosen)));
         }
@@ -182,7 +181,8 @@ final class PowerRankings {
             }
         }
         if (Math.abs(row.move()) >= 2) {
-            fits.put(Kind.MOVER, Line.of((row.move() > 0 ? "Up " : "Down ") + Math.abs(row.move()) + " places after "
+            fits.put(Kind.MOVER, Line.of((row.move() > 0 ? "Up " : "Down ") + Math.abs(row.move()) + " places"
+                    + ((row.move() > 0) == (row.monthPoints() > 0) ? " after " : " despite ")
                     + Line.points(row.monthPoints()) + " in " + label + "."));
         }
         Map.Entry<String, Double> anchor = byStock.entrySet().stream().min(byPoints).orElse(null);
@@ -204,7 +204,9 @@ final class PowerRankings {
             fits.put(Kind.EYE, Line.of("Gets " + Math.round(mine * 100) + "% of calls right, the best rate in the league."));
         }
         AllPlay latest = AllPlay.of(id, history.points().get(month));
-        fits.put(Kind.PLAIN, Line.of("Outscored " + latest.wins() + " of the other " + (history.teams().size() - 1)
+        fits.put(Kind.PLAIN, latest.wins() == 0 && latest.ties() == 0
+                ? Line.of("Finished last in " + label + ", with " + Line.points(row.monthPoints()) + ".")
+                : Line.of("Outscored " + latest.wins() + " of the other " + (history.teams().size() - 1)
                 + " teams in " + label + "."));
         return fits;
     }

@@ -2,6 +2,7 @@ package com.alphadraft.skeleton.league.insights;
 
 import com.alphadraft.skeleton.price.PriceRefreshFinished;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -14,7 +15,7 @@ import org.springframework.stereotype.Component;
 
 // What the market would have scored: the average stock in the pool, long in all six spots with the 2x
 // on one. Worked out from the stored closes when asked for, so nothing extra is saved. Past months are
-// the same for every league, so they are remembered until new prices arrive.
+// the same for every league, so they are remembered.
 @Component
 public class MarketBenchmark {
 
@@ -26,10 +27,12 @@ public class MarketBenchmark {
     private static final int ENOUGH = 100;
 
     private final InsightQueries queries;
+    private final Clock clock;
     private final Map<YearMonth, Double> known = new ConcurrentHashMap<>();
 
-    MarketBenchmark(InsightQueries queries) {
+    MarketBenchmark(InsightQueries queries, Clock clock) {
         this.queries = queries;
+        this.clock = clock;
     }
 
     // The points for each of these months, in order; null for a month without enough closes.
@@ -51,9 +54,11 @@ public class MarketBenchmark {
         return out;
     }
 
+    // New closes can only change months that ended lately (a late price), so older ones are kept.
     @EventListener
     public void onPrices(PriceRefreshFinished refreshed) {
-        known.clear();
+        YearMonth recent = YearMonth.now(clock).minusMonths(1);
+        known.keySet().removeIf(month -> !month.isBefore(recent));
     }
 
     private static Double points(Map<Integer, BigDecimal> start, Map<Integer, BigDecimal> end) {

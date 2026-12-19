@@ -230,7 +230,7 @@ record Recap(List<Headline> headlines, List<TeamMonth> table, List<Call> best, L
         history.calls().get(month).stream().filter(call -> call.isShort() && call.right())
                 .max(Comparator.comparingDouble(Call::points).thenComparing(Call::ticker))
                 .ifPresent(call -> out.add(new Award("Best short", call.teamId(), Line.of(Line.stock(call.ticker()),
-                        " fell " + Line.gap(call.returnPct()) + "%, worth " + Line.points(call.points()) + "."))));
+                        " fell " + Line.gap(call.returnPct()) + "%" + (call.levered() ? " with the 2x" : "") + ", worth " + Line.points(call.points()) + "."))));
         TeamMonth climber = climber(table);
         if (climber != null) {
             out.add(new Award("Biggest climber", climber.teamId(),
