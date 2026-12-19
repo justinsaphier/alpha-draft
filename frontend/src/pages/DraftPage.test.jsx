@@ -166,7 +166,10 @@ describe('on your turn', () => {
   });
 
   test('the tab title flashes and then goes back', async () => {
-    const { unmount } = await show(board());
+    vi.useFakeTimers(); // A clock that stands still: on a slow machine a flash passes while the page renders.
+    draftService.getDraft.mockResolvedValue(board());
+    const { unmount } = render();
+    await act(() => vi.advanceTimersByTimeAsync(0));
     const usual = 'Draft room · Friends · Alpha Draft';
     expect(document.title).toBe(`Your pick! · ${usual}`);
     await act(() => vi.advanceTimersByTimeAsync(1000));
