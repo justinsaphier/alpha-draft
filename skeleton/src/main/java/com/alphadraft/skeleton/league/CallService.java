@@ -29,6 +29,9 @@ public class CallService {
     public static final String LONG = "LONG";
     public static final String SHORT = "SHORT";
 
+    // The note on the sheet of a player who sent nothing before the month locked.
+    static final String CARRIED_OVER = "Locked automatically (calls carried over)";
+
     private final LeagueService league;
     private final CallSheetRepository sheets;
     private final CallPickRepository calls;
@@ -79,7 +82,7 @@ public class CallService {
                 sheet.lockForMonth("Bot calls");
             } else if (!sheet.isSubmitted()) {
                 ensureLevered(team.getId(), month, tickers);
-                sheet.lockForMonth("Locked automatically (calls carried over)");
+                sheet.lockForMonth(CARRIED_OVER);
             } else {
                 sheet.lockForMonth(sheet.getNote());
             }

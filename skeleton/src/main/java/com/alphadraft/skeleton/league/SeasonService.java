@@ -29,9 +29,34 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SeasonService {
 
+    // One line of the league table. Rank counts finished months only. previousRank is the rank before the
+    // last finished month, so previousRank - rank is how many places that month moved the team; it is null
+    // until two months are finished. lastMonthPoints are from the last finished month, and bestMonth is
+    // the 0-based season month behind best; both are null before any month is finished.
     public record StandingRow(int rank, long teamId, String name, String color, boolean bot,
-                              List<Double> monthly, Double live, double total, double best) {
+                              List<Double> monthly, Double live, double total, double best,
+                              Integer previousRank, Double lastMonthPoints, Integer bestMonth) {
     }
+
+    // The table and, while a month is live, every team's calls for it priced at the latest closes.
+    public record LiveBoard(List<StandingRow> standings, Map<Long, List<LiveRow>> calls) {
+    }
+
+    // Everything scoring a whole league needs, read once. live is empty unless a month is live.
+    private record Book(League league, List<Team> teams, LeagueRosters held,
+                        Map<Long, Map<Integer, List<CallPick>>> calls, Map<String, PriceSnapshot> snapshots,
+                        Map<Integer, DailyPrice> live) {
+
+        List<CallPick> callsOf(long teamId, int month) {
+            return calls.getOrDefault(teamId, Map.of()).getOrDefault(month, List.of());
+        }
+    }
+
+    // Ties go to the team with the better best month, then to the team that joined the league first, so
+    // the order is the same on every request.
+    private static final Comparator<StandingRow> TABLE_ORDER = Comparator.comparingDouble(StandingRow::total).reversed()
+            .thenComparing(Comparator.comparingDouble(StandingRow::best).reversed())
+            .thenComparingLong(StandingRow::teamId);
 
     private static final Logger log = LoggerFactory.getLogger(SeasonService.class);
 
@@ -206,14 +231,36 @@ public class SeasonService {
             return List.of();
         }
         int month = current.getCurrentMonth();
-        Map<String, PriceSnapshot> index = snapshotIndex(leagueId);
-        Map<Integer, DailyPrice> live = latestByStockId();
+        return liveRows(named(rosters.rosters(leagueId).teamAt(teamId, month)), callPicks.findByTeamIdAndMonthIndex(teamId, month),
+                month, snapshotIndex(leagueId), latestByStockId());
+    }
+
+    // The standings with the calls behind each team's live points, for the scoreboard. The calls are of a
+    // month that has started, so they are no longer secret.
+    public LiveBoard liveBoard(int leagueId) {
+        Book book = book(leagueId);
+        Map<Long, List<LiveRow>> calls = new HashMap<>();
+        if (book.league().getStatus() == LeagueStatus.IN_SEASON) {
+            int month = book.league().getCurrentMonth();
+            Map<Integer, RosterStock> stocksById = new HashMap<>();
+            named(book.held().at(month)).forEach(stock -> stocksById.put(stock.stockId(), stock));
+            for (Team team : book.teams()) {
+                List<RosterStock> roster = book.held().teamAt(team.getId(), month).stream()
+                        .map(slot -> stocksById.get(slot.getStockId())).toList();
+                calls.put(team.getId(), liveRows(roster, book.callsOf(team.getId(), month), month, book.snapshots(), book.live()));
+            }
+        }
+        return new LiveBoard(standings(book), calls);
+    }
+
+    private static List<LiveRow> liveRows(List<RosterStock> roster, List<CallPick> picks, int month,
+                                          Map<String, PriceSnapshot> index, Map<Integer, DailyPrice> live) {
         Map<String, RosterStock> byTicker = new HashMap<>();
-        for (RosterStock stock : named(rosters.rosters(leagueId).teamAt(teamId, month))) {
+        for (RosterStock stock : roster) {
             byTicker.put(stock.ticker(), stock);
         }
         List<LiveRow> rows = new ArrayList<>();
-        for (CallPick pick : callPicks.findByTeamIdAndMonthIndex(teamId, month)) {
+        for (CallPick pick : picks) {
             RosterStock stock = byTicker.get(pick.getTicker());
             if (stock == null) {
                 continue;
@@ -231,7 +278,7 @@ public class SeasonService {
             rows.add(new LiveRow(stock.ticker(), stock.name(), pick.getDirection(), pick.isLevered(),
                     startPrice, livePrice, ret * 100, points));
         }
-        rows.sort(java.util.Comparator.comparing(LiveRow::ticker));
+        rows.sort(Comparator.comparing(LiveRow::ticker));
         return rows;
     }
 
@@ -301,41 +348,74 @@ public class SeasonService {
         };
     }
 
+    public List<StandingRow> standings(int leagueId) {
+        return standings(book(leagueId));
+    }
+
     // Loads the rosters, calls and prices once for the whole league (five queries), rather than per
     // team and month.
-    public List<StandingRow> standings(int leagueId) {
+    private Book book(int leagueId) {
         League current = league.league(leagueId);
-        int finalized = finalizedMonths(current);
-        Map<String, PriceSnapshot> snapshotIndex = snapshotIndex(leagueId);
-        boolean inSeason = current.getStatus() == LeagueStatus.IN_SEASON;
-        Map<Integer, DailyPrice> live = inSeason ? latestByStockId() : Map.of();
         List<Team> seated = league.seatedTeams(leagueId);
-        LeagueRosters held = rosters.rosters(leagueId);
-        Map<Long, Map<Integer, List<CallPick>>> calls = callPicksByTeamAndMonth(seated);
+        boolean inSeason = current.getStatus() == LeagueStatus.IN_SEASON;
+        return new Book(current, seated, rosters.rosters(leagueId), callPicksByTeamAndMonth(seated),
+                snapshotIndex(leagueId), inSeason ? latestByStockId() : Map.of());
+    }
 
+    private List<StandingRow> standings(Book book) {
+        int finalized = finalizedMonths(book.league());
+        boolean inSeason = book.league().getStatus() == LeagueStatus.IN_SEASON;
         List<StandingRow> rows = new ArrayList<>();
-        for (Team team : seated) {
-            Map<Integer, List<CallPick>> teamCalls = calls.getOrDefault(team.getId(), Map.of());
+        for (Team team : book.teams()) {
+            long id = team.getId();
             List<Double> monthly = new ArrayList<>();
             for (int m = 0; m < finalized; m++) {
-                monthly.add(points(held.stockIdsAt(team.getId(), m), teamCalls.getOrDefault(m, List.of()), m, snapshotIndex, null));
+                monthly.add(points(book.held().stockIdsAt(id, m), book.callsOf(id, m), m, book.snapshots(), null));
             }
             Double liveTotal = null;
             if (inSeason) {
-                int month = current.getCurrentMonth();
-                liveTotal = points(held.stockIdsAt(team.getId(), month), teamCalls.getOrDefault(month, List.of()), month, snapshotIndex, live);
+                int month = book.league().getCurrentMonth();
+                liveTotal = points(book.held().stockIdsAt(id, month), book.callsOf(id, month), month, book.snapshots(), book.live());
             }
-            double total = monthly.stream().mapToDouble(Double::doubleValue).sum();
-            double best = monthly.isEmpty() ? 0 : monthly.stream().mapToDouble(Double::doubleValue).max().orElse(0);
-            rows.add(new StandingRow(0, team.getId(), team.getName(), team.getColor(), team.isBot(), monthly, liveTotal, total, best));
+            rows.add(row(team, monthly, liveTotal));
         }
-        rows.sort(Comparator.comparingDouble(StandingRow::total).reversed().thenComparing(Comparator.comparingDouble(StandingRow::best).reversed()));
+        rows.sort(TABLE_ORDER);
+        Map<Long, Integer> before = finalized < 2 ? Map.of() : ranksWithoutLastMonth(book.teams(), rows);
         List<StandingRow> ranked = new ArrayList<>();
         for (int i = 0; i < rows.size(); i++) {
             StandingRow r = rows.get(i);
-            ranked.add(new StandingRow(i + 1, r.teamId(), r.name(), r.color(), r.bot(), r.monthly(), r.live(), r.total(), r.best()));
+            ranked.add(new StandingRow(i + 1, r.teamId(), r.name(), r.color(), r.bot(), r.monthly(), r.live(), r.total(),
+                    r.best(), before.get(r.teamId()), r.lastMonthPoints(), r.bestMonth()));
         }
         return ranked;
+    }
+
+    private static StandingRow row(Team team, List<Double> monthly, Double live) {
+        double total = 0;
+        Integer bestMonth = null;
+        for (int m = 0; m < monthly.size(); m++) {
+            total += monthly.get(m);
+            if (bestMonth == null || monthly.get(m) > monthly.get(bestMonth)) {
+                bestMonth = m;
+            }
+        }
+        return new StandingRow(0, team.getId(), team.getName(), team.getColor(), team.isBot(), monthly, live, total,
+                bestMonth == null ? 0 : monthly.get(bestMonth), null,
+                monthly.isEmpty() ? null : monthly.get(monthly.size() - 1), bestMonth);
+    }
+
+    // Each team's rank as the table stood one finished month ago.
+    private static Map<Long, Integer> ranksWithoutLastMonth(List<Team> teams, List<StandingRow> rows) {
+        Map<Long, Team> byId = new HashMap<>();
+        teams.forEach(team -> byId.put(team.getId(), team));
+        List<StandingRow> earlier = new ArrayList<>(rows.stream()
+                .map(r -> row(byId.get(r.teamId()), r.monthly().subList(0, r.monthly().size() - 1), null)).toList());
+        earlier.sort(TABLE_ORDER);
+        Map<Long, Integer> ranks = new HashMap<>();
+        for (int i = 0; i < earlier.size(); i++) {
+            ranks.put(earlier.get(i).teamId(), i + 1);
+        }
+        return ranks;
     }
 
     // The price table for the admin: every stock that has been on a roster, its starting price and month-end prices.

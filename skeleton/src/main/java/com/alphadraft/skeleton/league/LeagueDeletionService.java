@@ -22,12 +22,14 @@ public class LeagueDeletionService {
     private final RosterData rosterData;
     private final DraftQueueRepository draftQueues;
     private final AutodraftTeamRepository autodraft;
+    private final LeagueMessageRepository messages;
 
     public LeagueDeletionService(LeagueService league, LeagueRepository leagues, CallPickRepository callPicks,
                                  CallSheetRepository callSheets, PriceSnapshotRepository snapshots,
                                  DraftPickRepository draftPicks, TeamRepository teams, LeagueAuditRepository audit,
                                  RosterData rosterData,
-                                 DraftQueueRepository draftQueues, AutodraftTeamRepository autodraft) {
+                                 DraftQueueRepository draftQueues, AutodraftTeamRepository autodraft,
+                                 LeagueMessageRepository messages) {
         this.league = league;
         this.leagues = leagues;
         this.callPicks = callPicks;
@@ -39,6 +41,7 @@ public class LeagueDeletionService {
         this.rosterData = rosterData;
         this.draftQueues = draftQueues;
         this.autodraft = autodraft;
+        this.messages = messages;
     }
 
     // The admin must type the league's current name exactly, so a stray click cannot wipe it.
@@ -59,6 +62,7 @@ public class LeagueDeletionService {
         draftPicks.deleteByLeagueId(leagueId);
         draftQueues.deleteByLeagueId(leagueId);
         autodraft.deleteByLeagueId(leagueId);
+        messages.deleteByLeagueId(leagueId);
         teams.deleteByLeagueId(leagueId);
         audit.deleteByLeagueId(leagueId);
         leagues.delete(current);
