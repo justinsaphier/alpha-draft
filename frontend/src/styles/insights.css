@@ -1,0 +1,526 @@
+/* Monthly recap and power rankings. Tokens only, so both themes work. */
+
+.insights {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.insights .button,
+.insight-card .button {
+  min-height: 44px;
+}
+
+/* Names, calls and moves ----------------------------------------------------------------------- */
+
+.insight-name {
+  color: var(--text-h);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.insight-team {
+  display: inline-flex;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.insight-team__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.insight-team__owner {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.insight-call {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.insight-twice {
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.insight-move {
+  display: inline-block;
+  min-width: 26px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-align: right;
+}
+
+/* Head and month tabs -------------------------------------------------------------------------- */
+
+.recap-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px 20px;
+  padding-bottom: 14px;
+  border-bottom: 3px double var(--border-strong);
+}
+
+.recap-head h1 {
+  margin: 4px 0;
+  font-size: clamp(1.5rem, 5vw, 2.1rem);
+}
+
+.recap-head__actions,
+.recap-foot__links,
+.insight-card__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.month-tabs {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px;
+  scrollbar-width: none;
+}
+
+.month-tabs__month {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  justify-content: center;
+  width: 132px;
+  min-height: 48px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.month-tabs__month:hover {
+  background: var(--surface-2);
+}
+
+.month-tabs__month[aria-current] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.month-tabs__label {
+  color: var(--text-h);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.month-tabs__note {
+  overflow: hidden;
+  font-size: 0.76rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The story ------------------------------------------------------------------------------------ */
+
+.recap-top {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+}
+
+.recap-story {
+  justify-content: center;
+}
+
+.recap-story__lead {
+  color: var(--text-h);
+  font-size: clamp(1.2rem, 3.6vw, 1.55rem);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.recap-story__more {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recap-story__more li {
+  padding-left: 12px;
+  border-left: 2px solid var(--border-strong);
+}
+
+.my-month__points {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 1.7rem;
+  font-weight: 600;
+}
+
+.my-month__facts {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.my-month__facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 12px;
+  min-height: 36px;
+  border-bottom: 1px solid var(--border);
+}
+
+.my-month__facts dt {
+  color: var(--muted);
+}
+
+.my-month__facts dd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+
+/* Awards and calls ----------------------------------------------------------------------------- */
+
+.award-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.award {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--team);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.award__title {
+  color: var(--accent);
+  font-size: 0.78rem;
+}
+
+.award__team {
+  color: var(--text-h);
+  font-size: 1.02rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.recap-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+}
+
+.call-ranks,
+.draft-watch,
+.power-mini {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.call-ranks li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.call-ranks li:last-child,
+.draft-watch li:last-child,
+.power-mini li:last-child {
+  border-bottom: 0;
+}
+
+.call-ranks__what {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+}
+
+.call-ranks__points {
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+/* The finish ----------------------------------------------------------------------------------- */
+
+.insight-table td:first-child,
+.insight-table th:first-child {
+  width: 40px;
+}
+
+.insight-table__bar {
+  width: 34%;
+}
+
+.insight-table .is-market td {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+/* Matchup and draft ---------------------------------------------------------------------------- */
+
+.duel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.duel__side {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-top: 3px solid var(--team);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.duel__score {
+  margin-top: auto;
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+
+.duel__call {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.draft-watch li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.draft-watch__title {
+  grid-column: 1 / -1;
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.panel.recap-foot {
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Power rankings ------------------------------------------------------------------------------- */
+
+.power-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.power-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) minmax(300px, 380px);
+  align-items: center;
+  gap: 8px 16px;
+  padding: 14px 18px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--team, var(--border-strong));
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.power-row.is-mine {
+  background: var(--accent-soft);
+}
+
+.power-row--market {
+  border-style: dashed;
+  background: var(--surface-2);
+}
+
+.power-row--market,
+.power-row--market .insight-name,
+.power-row--market .power-score,
+.power-row--market .pos,
+.power-row--market .neg {
+  color: var(--muted);
+}
+
+.power-row__rank {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.power-row__rank .insight-move {
+  text-align: center;
+}
+
+.power-row__number {
+  color: var(--text-h);
+  font-family: var(--mono);
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.power-row__blurb {
+  margin-top: 4px;
+  font-size: 0.9rem;
+}
+
+.power-row__facts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.power-score {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-h);
+}
+
+.power-score__bar {
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+}
+
+.power-score__bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.power-row--market .power-score__bar span {
+  background: var(--muted);
+}
+
+.power-row__facts dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.power-row__facts dt {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.power-row__facts dd {
+  margin: 0;
+  font-size: 0.86rem;
+}
+
+.panel.power-how {
+  display: block;
+}
+
+.power-how summary {
+  padding: 10px 0;
+  color: var(--text-h);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.power-how p {
+  max-width: 68ch;
+  margin-top: 10px;
+}
+
+/* Cards for other pages ------------------------------------------------------------------------ */
+
+.panel.insight-card {
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  border-left: 3px solid var(--accent);
+}
+
+.panel .insight-card__title {
+  margin: 4px 0;
+  font-size: 1.1rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.power-mini li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Phones --------------------------------------------------------------------------------------- */
+
+@media (max-width: 720px) {
+  .insight-table__wide {
+    display: none;
+  }
+
+  .insight-table th,
+  .insight-table td {
+    padding: 10px 4px;
+    white-space: normal;
+  }
+
+  .insight-table td.num {
+    white-space: nowrap;
+  }
+
+  .power-row {
+    grid-template-columns: 36px minmax(0, 1fr);
+    padding: 12px 14px;
+  }
+
+  .power-row__facts {
+    grid-column: 1 / -1;
+  }
+}
