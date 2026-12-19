@@ -1,0 +1,100 @@
+/* The news bell in the header. Its menu is a .popover from shell.css. */
+
+.bell {
+  position: relative;
+}
+
+.bell__button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.bell__button:hover,
+.bell__button[aria-expanded='true'] {
+  border-color: var(--border);
+  background: var(--surface-2);
+  color: var(--text-h);
+}
+
+.bell__count {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.popover.bell__panel {
+  left: auto;
+  right: 0;
+  width: 360px;
+}
+
+.bell__item {
+  display: flex;
+  gap: 12px;
+  min-height: 44px;
+  padding: 9px 14px;
+  border-left: 2px solid transparent;
+  color: var(--text);
+  font-size: 0.86rem;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.bell__item:hover,
+.bell__item:focus-visible {
+  background: var(--surface-2);
+}
+
+.bell__item.is-new {
+  border-left-color: var(--accent);
+  color: var(--text-h);
+}
+
+.bell__item .icon {
+  margin-top: 2px;
+  color: var(--muted);
+}
+
+.bell__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bell__meta {
+  display: block;
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+@media (max-width: 720px) {
+  /* The menu hangs full width under the header bar, like the others. */
+  .bell {
+    position: static;
+  }
+
+  .popover.bell__panel {
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+}

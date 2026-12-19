@@ -6,11 +6,12 @@ import BrandMark from './BrandMark.jsx';
 import LeagueNav from './LeagueNav.jsx';
 import LeagueSwitcher from './LeagueSwitcher.jsx';
 import MarketStatus from './MarketStatus.jsx';
+import NotificationBell from './NotificationBell.jsx';
 import ServerStatusBanner from './ServerStatusBanner.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
 
 // The sticky header: the brand (home), the league switcher, the market clock (with the live-price
-// badge once signed in: LIVE while prices stream every second), the theme and the
+// badge once signed in: LIVE while prices stream every second), the theme, the news bell and the
 // account menu, then the league's section tabs when you are inside a league, then the
 // "waking up the server" strip when it is needed.
 function AppHeader({ isSignedIn, switcherLeagueId, navLeagueId, showSettings, theme, onToggleTheme }) {
@@ -26,6 +27,7 @@ function AppHeader({ isSignedIn, switcherLeagueId, navLeagueId, showSettings, th
           <MarketStatus />
           {isSignedIn && <LiveBadge className="app-header__live" />}
           <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+          {isSignedIn && <NotificationBell />}
           {isSignedIn && <AccountMenu theme={theme} onToggleTheme={onToggleTheme} />}
           {!isSignedIn && pathname !== paths.home() && (
             <Link className="button button--primary button--small app-header__signin" to={paths.home()}>
