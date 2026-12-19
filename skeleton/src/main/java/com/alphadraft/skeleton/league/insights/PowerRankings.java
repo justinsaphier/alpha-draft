@@ -201,7 +201,9 @@ final class PowerRankings {
         }
         double mine = accuracy.get(id);
         if (mine > 0.5 && accuracy.values().stream().allMatch(other -> other <= mine)) {
-            fits.put(Kind.EYE, Line.of("Gets " + Math.round(mine * 100) + "% of calls right, the best rate in the league."));
+            fits.put(Kind.EYE, Line.of("Gets " + Math.round(mine * 100) + "% of calls right, the "
+                    + (accuracy.values().stream().filter(other -> other == mine).count() > 1 ? "joint best" : "best")
+                    + " rate in the league."));
         }
         AllPlay latest = AllPlay.of(id, history.points().get(month));
         fits.put(Kind.PLAIN, latest.wins() == 0 && latest.ties() == 0

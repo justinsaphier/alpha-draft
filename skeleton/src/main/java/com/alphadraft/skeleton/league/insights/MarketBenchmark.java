@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.IntStream;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
@@ -23,6 +24,8 @@ public class MarketBenchmark {
     static final int SHARES = 7;
     // The last trading day is never further than this from the end of a month (a long weekend).
     private static final int DAYS_BACK = 5;
+    // So no month end is before this day, even in February.
+    private static final int FIRST_LATE_DAY = 28 - DAYS_BACK;
     // An average of fewer stocks than this is not the market.
     private static final int ENOUGH = 100;
 
@@ -37,20 +40,20 @@ public class MarketBenchmark {
 
     // The points for each of these months, in order; null for a month without enough closes.
     List<Double> points(YearMonth first, int months) {
-        Map<YearMonth, Map<Integer, BigDecimal>> ends = new HashMap<>();
-        List<Double> out = new ArrayList<>();
-        for (int m = 0; m < months; m++) {
-            YearMonth month = first.plusMonths(m);
-            Double points = known.get(month);
-            if (points == null) {
-                points = points(ends.computeIfAbsent(month.minusMonths(1), this::monthEnd),
-                        ends.computeIfAbsent(month, this::monthEnd));
+        List<YearMonth> wanted = IntStream.range(0, months).mapToObj(first::plusMonths).toList();
+        List<YearMonth> missing = wanted.stream().filter(month -> !known.containsKey(month)).toList();
+        if (!missing.isEmpty()) {
+            Map<YearMonth, Map<Integer, BigDecimal>> ends =
+                    monthEnds(missing.get(0).minusMonths(1), missing.get(missing.size() - 1));
+            for (YearMonth month : missing) {
+                Double points = points(ends.getOrDefault(month.minusMonths(1), Map.of()), ends.getOrDefault(month, Map.of()));
                 if (points != null) {
                     known.put(month, points);
                 }
             }
-            out.add(points);
         }
+        List<Double> out = new ArrayList<>();
+        wanted.forEach(month -> out.add(known.get(month)));
         return out;
     }
 
@@ -74,11 +77,23 @@ public class MarketBenchmark {
         return counted < ENOUGH ? null : SHARES * 100 * total / counted;
     }
 
-    private Map<Integer, BigDecimal> monthEnd(YearMonth month) {
-        LocalDate last = month.atEndOfMonth();
-        Map<Integer, BigDecimal> out = new HashMap<>();
-        queries.closesBetween(last.minusDays(DAYS_BACK), last)
-                .forEach(close -> out.put(close.getStockId(), close.getClosePrice()));
+    // Each stock's last close in each month, if it is close enough to the month's end.
+    private Map<YearMonth, Map<Integer, BigDecimal>> monthEnds(YearMonth from, YearMonth to) {
+        Map<YearMonth, Map<Integer, BigDecimal>> out = new HashMap<>();
+        Map<YearMonth, Map<Integer, LocalDate>> newest = new HashMap<>();
+        for (Object[] row : queries.closesLateInMonth(from.atDay(1), to.atEndOfMonth(), FIRST_LATE_DAY)) {
+            Integer stockId = (Integer) row[0];
+            LocalDate day = (LocalDate) row[1];
+            YearMonth month = YearMonth.from(day);
+            if (day.isBefore(month.atEndOfMonth().minusDays(DAYS_BACK))) {
+                continue;
+            }
+            LocalDate last = newest.computeIfAbsent(month, m -> new HashMap<>()).merge(stockId, day,
+                    (a, b) -> a.isAfter(b) ? a : b);
+            if (last.equals(day)) {
+                out.computeIfAbsent(month, m -> new HashMap<>()).put(stockId, (BigDecimal) row[2]);
+            }
+        }
         return out;
     }
 }

@@ -276,6 +276,13 @@ The commissioner does all of this under the league's **Settings**, where every p
 
 Points per month = sum over the roster of (±return % × 2 for the 2x pick), with a short call flipping the sign. The season total is the sum of finished months.
 
+### Monthly recap and power rankings
+
+- **Recap** (`/leagues/:id/recap`): each scored month's story, with awards, the best and worst calls, the closest matchup and the draft's steals and busts. Every sentence is a template filled from stored calls and prices.
+- **The market** in both is the average stock in the pool, held long in all six spots with a 2x on one: seven times its average return. It is worked out from the stored daily closes, and left out for months without them.
+- **Power rankings** (`/leagues/:id/power-rankings`): 50% season points, 25% latest month, 25% all-play record (a team's record if it had played every other team every month).
+- **Add to calendar** downloads the league's draft day, call deadlines and scoring days as an `.ics` file.
+
 ## Database and authentication (for review)
 
 **JPA and Supabase**
