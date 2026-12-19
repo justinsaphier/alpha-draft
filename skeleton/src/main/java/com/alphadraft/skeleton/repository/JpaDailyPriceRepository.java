@@ -30,7 +30,8 @@ public class JpaDailyPriceRepository implements DailyPriceRepository {
 
     // Two short queries: each stock's newest date, then those rows. The single query this replaces
     // ran a subquery for every stored price, so it slowed down as the history grew (1.5 s at 100,000
-    // prices on H2). Sorted by stock so the answer's order is stable.
+    // prices on H2). The rows are read by day alone and matched here, because a list of every stock's id
+    // in the query took the dev database half a second. Sorted by stock so the answer's order is stable.
     @Override
     public List<DailyPrice> findLatestForEachStock() {
         Map<Integer, LocalDate> newest = new HashMap<>();
@@ -41,7 +42,7 @@ public class JpaDailyPriceRepository implements DailyPriceRepository {
             return List.of();
         }
         List<DailyPrice> latest = new ArrayList<>();
-        for (DailyPrice price : jpa.findByTradeDateInAndStockIdIn(new HashSet<>(newest.values()), newest.keySet())) {
+        for (DailyPrice price : jpa.findByTradeDateIn(new HashSet<>(newest.values()))) {
             if (price.getTradeDate().equals(newest.get(price.getStockId()))) {
                 latest.add(price);
             }

@@ -1,251 +1,98 @@
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import DivergingBar from '../components/charts/DivergingBar.jsx';
-import SeasonChart from '../components/charts/SeasonChart.jsx';
+import ActionStack from '../components/home/ActionStack.jsx';
+import ActivityFeed from '../components/home/ActivityFeed.jsx';
+import HomeHero from '../components/home/HomeHero.jsx';
+import LeagueChat from '../components/home/LeagueChat.jsx';
+import LeagueLobby from '../components/home/LeagueLobby.jsx';
+import OnboardingChecklist from '../components/home/OnboardingChecklist.jsx';
+import RecapCard from '../components/home/RecapCard.jsx';
+import RosterPanel from '../components/home/RosterPanel.jsx';
+import Scoreboard from '../components/home/Scoreboard.jsx';
+import SeasonRace from '../components/home/SeasonRace.jsx';
+import StandingsSnapshot from '../components/home/StandingsSnapshot.jsx';
+import TeamsPanel from '../components/home/TeamsPanel.jsx';
+import ErrorState from '../components/ui/ErrorState.jsx';
+import { PageSkeleton } from '../components/ui/Skeleton.jsx';
 import useLeague from '../hooks/useLeague.js';
+import useLeagueOverview from '../hooks/useLeagueOverview.js';
+import useNow from '../hooks/useNow.js';
+import usePendingTrades from '../hooks/usePendingTrades.js';
+import usePolling from '../hooks/usePolling.js';
+import useScoreboard from '../hooks/useScoreboard.js';
 import { paths } from '../routes/paths.js';
-import { getLiveBreakdown, joinLeague } from '../services/leagueService.js';
-import { formatPrice } from '../utils/format.js';
-import { fmtPts, statusSentence } from '../utils/points.js';
+import '../styles/home.css';
+import { actionItems, checklistSteps } from '../utils/homeActions.js';
+import { recall, sawStandingsKey } from '../utils/remembered.js';
 
-// Your team at a glance: where you stand, your roster with live closes, and the league's teams.
+const REFRESH_MS = 60_000;
+// Picks go by quickly, so the draft is checked more often.
+const DRAFT_REFRESH_MS = 10_000;
+
+// The league home: how you are doing, what is waiting for you, and what is happening in the league. The
+// points and the order of the scoreboard follow the live prices.
 function DashboardPage({ leagueId, token, onUnauthorized }) {
-  const { summary, standings, error, isLoading, refresh } = useLeague(leagueId, token, onUnauthorized);
-  const [teamName, setTeamName] = useState('');
-  const [joinError, setJoinError] = useState(null);
-  const [isJoining, setIsJoining] = useState(false);
-  const [live, setLive] = useState([]);
+  const { summary, standings, error, refresh } = useLeague(leagueId, token, onUnauthorized);
+  const refreshMs = summary?.status === 'DRAFTING' ? DRAFT_REFRESH_MS : REFRESH_MS;
+  const { board } = useScoreboard(leagueId, token);
+  const overview = useLeagueOverview(leagueId, token, refreshMs);
+  const pendingTrades = usePendingTrades(leagueId);
+  const now = useNow();
+  usePolling(refresh, refreshMs, { immediate: false });
 
-  // This month's calls priced against today's closes; refreshed every minute while a month is live.
-  const isLive = summary?.status === 'IN_SEASON' && Boolean(summary?.myTeam);
-  useEffect(() => {
-    if (!isLive) return undefined;
-    let cancelled = false;
-    const load = () =>
-      getLiveBreakdown(leagueId, token)
-        .then((rows) => {
-          if (!cancelled && Array.isArray(rows)) setLive(rows);
-        })
-        .catch(() => {});
-    load();
-    const timer = setInterval(load, 60_000);
-    return () => {
-      cancelled = true;
-      clearInterval(timer);
-    };
-  }, [isLive, leagueId, token]);
-
-  if (isLoading && !summary) {
-    return <p className="loading">Loading your league…</p>;
-  }
-  if (error && !summary) {
-    return <p role="alert" className="notice notice--error">Could not load the league: {error}</p>;
-  }
   if (!summary) {
-    return null;
+    return error ? (
+      <ErrorState as="h1" title="Could not load the league" message={error} onRetry={refresh} />
+    ) : (
+      <PageSkeleton label="Loading your league…" />
+    );
   }
 
-  const mine = summary.myTeam ? standings.find((row) => row.teamId === summary.myTeam.id) : null;
-
-  async function handleJoin(event) {
-    event.preventDefault();
-    setIsJoining(true);
-    setJoinError(null);
-    try {
-      await joinLeague(leagueId, teamName, token);
-      setTeamName('');
-      await refresh();
-    } catch (err) {
-      setJoinError(err.message);
-    } finally {
-      setIsJoining(false);
-    }
-  }
+  const myTeamId = summary.myTeam?.id;
+  const row = standings.find((line) => line.teamId === myTeamId);
+  const score = board?.teams.find((team) => team.teamId === myTeamId);
+  const scored = summary.status === 'IN_SEASON' || summary.status === 'COMPLETE';
+  const isMember = Boolean(summary.myTeam) || summary.canManage;
+  const open = summary.status === 'REGISTRATION';
+  const items = actionItems({ summary, overview, pendingTrades, locksAt: board?.locksAt, now });
+  const steps = checklistSteps({ summary, overview, sawStandings: recall(sawStandingsKey(leagueId)) !== null });
 
   return (
-    <div className="dashboard">
-      <section className="hero">
-        <div>
-          <p className="eyebrow">{summary.name}</p>
-          <h1>{summary.myTeam ? summary.myTeam.name : 'Welcome to the league'}</h1>
-          <p className="muted">{statusSentence(summary)}</p>
-          <p className="muted small">
-            A {summary.seasonMonths}-month season
-            {summary.monthLabels.length > 0 && `: ${summary.monthLabels[0]} to ${summary.monthLabels[summary.monthLabels.length - 1]}`}.
-          </p>
-          {summary.champion && (
-            <p className="champion">
-              <span aria-hidden="true">🏆</span> Champion: <strong>{summary.champion}</strong>
-            </p>
-          )}
-        </div>
-        {mine && (
-          <div className="hero__stats">
-            <Stat label="Rank" value={`#${mine.rank}`} hint={`of ${standings.length}`} />
-            <Stat label="Season points" value={fmtPts(mine.total)} tone={mine.total >= 0 ? 'pos' : 'neg'} />
-            <Stat
-              label="Live month"
-              value={mine.live == null ? '—' : fmtPts(mine.live)}
-              tone={mine.live == null ? '' : mine.live >= 0 ? 'pos' : 'neg'}
-            />
-            <Stat label="Best month" value={fmtPts(mine.best)} />
-          </div>
-        )}
-      </section>
-
-      {standings.length > 0 && (summary.status === 'IN_SEASON' || summary.status === 'COMPLETE') && (
-        <section className="panel">
-          <div className="panel__head">
-            <div>
-              <h2>Season race</h2>
-              <p className="muted small">Running points total by team{summary.myTeam ? '. Your team is the heavy line' : ''}.</p>
-            </div>
-          </div>
-          <SeasonChart standings={standings} monthLabels={summary.monthLabels} myTeamId={summary.myTeam?.id} />
-        </section>
-      )}
-
-      {!summary.myTeam && summary.status === 'REGISTRATION' && !summary.myRequest && (
-        <section className="panel">
-          <h2>Join the league</h2>
-          <p className="muted">Ask to join with a team name. The admin accepts each player before the draft.</p>
-          <form className="inline-form" onSubmit={handleJoin}>
-            <input
-              aria-label="Team name"
-              placeholder="Team name"
-              value={teamName}
-              maxLength={40}
-              onChange={(e) => setTeamName(e.target.value)}
-            />
-            <button type="submit" className="button button--primary" disabled={isJoining}>
-              {isJoining ? 'Sending…' : 'Request to join'}
-            </button>
-          </form>
-          {joinError && <p className="notice notice--error" role="alert">{joinError}</p>}
-        </section>
-      )}
-
-      {summary.myRequest === 'PENDING' && (
-        <p className="notice">Your request to join is waiting for the admin.</p>
-      )}
-      {summary.myRequest === 'REJECTED' && (
-        <p className="notice notice--error">The admin turned down your request to join this league.</p>
-      )}
-
-      {isLive && live.length > 0 && (
-        <section className="panel">
-          <div className="panel__head">
-            <h2>{summary.monthLabels[summary.currentMonth]}, live</h2>
-            <span className={`stat__value ${live.reduce((s, r) => s + r.points, 0) >= 0 ? 'pos' : 'neg'}`}>
-              {fmtPts(live.reduce((s, r) => s + r.points, 0))} points
-            </span>
-          </div>
-          <div className="table-wrap">
-            <table className="standings">
-              <thead>
-                <tr>
-                  <th>Ticker</th>
-                  <th>Call</th>
-                  <th className="num">Start</th>
-                  <th className="num">Now</th>
-                  <th className="num">Return</th>
-                  <th className="num">Points</th>
-                  <th className="bar-col"><span className="sr-only">Contribution</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {live.map((row) => (
-                  <tr key={row.ticker}>
-                    <td className="mono strong">
-                      <Link className="ticker-link" to={paths.stock(leagueId, row.ticker)}>
-                        {row.ticker}
-                      </Link>
-                      {row.levered && <span className="badge">2x</span>}
-                    </td>
-                    <td>
-                      <span className={`pill ${row.direction === 'LONG' ? 'pill--long' : 'pill--short'}`}>
-                        {row.direction === 'LONG' ? 'Long' : 'Short'}
-                      </span>
-                    </td>
-                    <td className="num">{formatPrice(row.startPrice) || '—'}</td>
-                    <td className="num">{formatPrice(row.livePrice) || '—'}</td>
-                    <td className="num">{row.livePrice == null ? '—' : `${row.returnPct >= 0 ? '+' : ''}${row.returnPct.toFixed(2)}%`}</td>
-                    <td className={`num ${row.points >= 0 ? 'pos' : 'neg'}`}>{fmtPts(row.points)}</td>
-                    <td className="bar-col">
-                      <DivergingBar value={row.points} values={live.map((r) => r.points)} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
-
-      {summary.myTeam && (
-        <section className="panel">
-          <h2>Your roster</h2>
-          <div className="table-wrap">
-            <table className="roster">
-              <thead>
-                <tr>
-                  <th>Spot</th>
-                  <th>Ticker</th>
-                  <th>Company</th>
-                  <th className="num">Latest close</th>
-                </tr>
-              </thead>
-              <tbody>
-                {summary.myTeam.roster.map((row) => (
-                  <tr key={row.ticker}>
-                    <td>{row.label}</td>
-                    <td className="mono strong">
-                      <Link className="ticker-link" to={paths.stock(leagueId, row.ticker)}>
-                        {row.ticker}
-                      </Link>
-                    </td>
-                    <td>{row.name}</td>
-                    <td className="num">{formatPrice(row.price) || '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {summary.myTeam.roster.every((row) => row.price == null) && (
-            <p className="muted small">Closing prices appear once the price feed has run.</p>
-          )}
-        </section>
-      )}
-
-      <section className="panel">
-        <h2>Teams in the league</h2>
-        <ul className="team-chips">
-          {summary.teams.map((team) => (
-            <li key={team.id}>
-              <span className="dot" style={{ background: team.color }} aria-hidden="true" />
-              <Link className="text-link" to={paths.team(leagueId, team.id)}>
-                {team.name}
-              </Link>
-              {team.bot && <span className="badge">bot</span>}
-            </li>
-          ))}
-        </ul>
-        <p className="muted small">
-          {summary.acceptedCount} of {summary.leagueSize} places taken by players. The rest are bots.
+    <div className="home">
+      <HomeHero summary={summary} row={row} score={score} board={board} />
+      <ActionStack items={items} />
+      {scored && <RecapCard key={summary.finalizedMonths} summary={summary} row={row} />}
+      {!summary.myTeam && !open && (
+        <p className="notice">
+          You are looking in from outside: this league has already drafted.{' '}
+          <Link to={paths.leagues()}>Find one with open seats</Link> or <Link to={paths.newLeague()}>start your own</Link>.
         </p>
-      </section>
-    </div>
-  );
-}
+      )}
+      <OnboardingChecklist leagueId={leagueId} steps={steps} />
+      {open && <LeagueLobby summary={summary} token={token} onJoined={refresh} />}
 
-function Stat({ label, value, tone, hint }) {
-  return (
-    <div className="stat">
-      <span className="stat__label">{label}</span>
-      <span className={`stat__value ${tone ?? ''}`}>
-        {value}
-        {hint && <span className="stat__hint">{hint}</span>}
-      </span>
+      <div className="home-columns">
+        <div className="home-columns__main">
+          {board?.live && <Scoreboard board={board} myTeamId={myTeamId} />}
+          {summary.myTeam && <RosterPanel summary={summary} board={board} score={score} />}
+          {scored && standings.length > 0 && (
+            <SeasonRace standings={standings} monthLabels={summary.monthLabels} myTeamId={myTeamId} />
+          )}
+          {!scored && isMember && <LeagueChat leagueId={leagueId} token={token} />}
+        </div>
+        <div className="home-columns__side">
+          {scored && standings.length > 0 && (
+            <StandingsSnapshot
+              leagueId={leagueId}
+              standings={standings}
+              myTeamId={myTeamId}
+              finished={summary.status === 'COMPLETE'}
+            />
+          )}
+          {!scored && !open && <TeamsPanel summary={summary} board={board} />}
+          {isMember && <ActivityFeed leagueId={leagueId} token={token} />}
+          {scored && isMember && <LeagueChat leagueId={leagueId} token={token} />}
+        </div>
+      </div>
     </div>
   );
 }

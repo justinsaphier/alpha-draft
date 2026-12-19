@@ -10,7 +10,7 @@ import java.util.Map;
 
 // Allows each key (an email, an IP address) a number of tries in any stretch of time. Kept in memory:
 // the app runs as one server, and forgetting the counts on a restart does no harm.
-class RateLimiter {
+public class RateLimiter {
 
     // Past this many keys the one longest without a try is forgotten, so a flood of made-up keys cannot
     // fill the memory.
@@ -26,14 +26,14 @@ class RateLimiter {
         }
     };
 
-    RateLimiter(int limit, Duration window, Clock clock) {
+    public RateLimiter(int limit, Duration window, Clock clock) {
         this.limit = limit;
         this.window = window;
         this.clock = clock;
     }
 
     // Counts this try and returns true, or returns false (and counts nothing) when the key has none left.
-    synchronized boolean tryAcquire(String key) {
+    public synchronized boolean tryAcquire(String key) {
         Instant now = clock.instant();
         Deque<Instant> recent = tries.computeIfAbsent(key, k -> new ArrayDeque<>());
         while (!recent.isEmpty() && !recent.peekFirst().isAfter(now.minus(window))) {

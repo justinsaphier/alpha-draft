@@ -11,10 +11,12 @@ public class LeagueMembershipService {
 
     private final LeagueService league;
     private final TeamRepository teams;
+    private final LeagueMessageRepository messages;
 
-    public LeagueMembershipService(LeagueService league, TeamRepository teams) {
+    public LeagueMembershipService(LeagueService league, TeamRepository teams, LeagueMessageRepository messages) {
         this.league = league;
         this.teams = teams;
+        this.messages = messages;
     }
 
     // Name and colour can change until the season is over; after that the final table is history.
@@ -53,6 +55,7 @@ public class LeagueMembershipService {
                     "You run this league. Make someone else the commissioner before you leave.");
         }
         boolean wasPlaying = team.getStatus() == TeamStatus.ACCEPTED;
+        messages.deleteByTeamId(team.getId());
         teams.delete(team);
         if (wasPlaying) {
             league.log(leagueId, "LEAVE", team.getName() + " left the league");
@@ -71,6 +74,7 @@ public class LeagueMembershipService {
             throw new LeagueException(HttpStatus.CONFLICT,
                     "The commissioner's team can't be removed. Make someone else the commissioner first.");
         }
+        messages.deleteByTeamId(team.getId());
         teams.delete(team);
         league.log(leagueId, "REMOVE", team.getName() + " was removed from the league");
         return team;
