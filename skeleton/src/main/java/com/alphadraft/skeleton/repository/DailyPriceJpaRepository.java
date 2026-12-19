@@ -17,5 +17,5 @@ public interface DailyPriceJpaRepository extends JpaRepository<DailyPrice, Long>
     @Query("select p.stockId, max(p.tradeDate) from DailyPrice p group by p.stockId")
     List<Object[]> findNewestTradeDates();
 
-    List<DailyPrice> findByTradeDateInAndStockIdIn(Collection<LocalDate> tradeDates, Collection<Integer> stockIds);
+    List<DailyPrice> findByTradeDateIn(Collection<LocalDate> tradeDates);
 }
