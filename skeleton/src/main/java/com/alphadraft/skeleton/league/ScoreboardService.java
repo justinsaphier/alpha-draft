@@ -38,7 +38,8 @@ public class ScoreboardService {
 
     // month is the live month, the first month before the season, or the last one after it; null before
     // the draft is over. locked: its calls can no longer change and are open to everyone. locksAt: when
-    // they will lock, while they are still open.
+    // the calls that are open now will lock (next month's, or the first month's before the season); null
+    // when none are.
     public record Scoreboard(int leagueId, LeagueStatus status, Integer month, String label, boolean locked, boolean live,
                              Instant locksAt, List<TeamScore> teams) {
     }
@@ -70,6 +71,7 @@ public class ScoreboardService {
         List<Team> seated = league.seatedTeams(leagueId);
         Map<Long, CallSheet> sheetOf = sheets(seated, month);
         Map<Long, Long> owners = owners(seated);
+        int open = CallService.upcomingMonth(current);
         boolean locked = live || status == LeagueStatus.COMPLETE;
 
         List<TeamScore> teams = new ArrayList<>();
@@ -83,7 +85,7 @@ public class ScoreboardService {
                     month == null ? null : callsStatus(row.bot(), sheetOf.get(row.teamId()), locked), positions));
         }
         return new Scoreboard(leagueId, status, month, month == null ? null : CallService.label(current, month), locked, live,
-                status == LeagueStatus.PRESEASON ? MoveCalendar.locksAt(current, 0) : null,
+                CallService.isOpen(current, open) ? MoveCalendar.locksAt(current, open) : null,
                 locked ? ranked(teams) : teams);
     }
 

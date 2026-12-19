@@ -6,11 +6,12 @@ import com.alphadraft.skeleton.repository.DailyPriceRepository;
 import com.alphadraft.skeleton.repository.StockRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -39,13 +40,15 @@ public class CallService {
     private final StockRepository stocks;
     private final DailyPriceRepository prices;
     private final PriceSnapshotRepository snapshots;
+    private final RosterPrices returns;
     private final Clock clock;
     private final Random random;
 
     public CallService(LeagueService league, CallSheetRepository sheets, CallPickRepository calls,
                        RosterService rosters, StockRepository stocks, DailyPriceRepository prices,
-                       PriceSnapshotRepository snapshots, Clock clock, Random random) {
+                       PriceSnapshotRepository snapshots, RosterPrices returns, Clock clock, Random random) {
         this.league = league;
+        this.returns = returns;
         this.snapshots = snapshots;
         this.sheets = sheets;
         this.calls = calls;
@@ -82,7 +85,9 @@ public class CallService {
                 sheet.lockForMonth("Bot calls");
             } else if (!sheet.isSubmitted()) {
                 ensureLevered(team.getId(), month, tickers);
-                sheet.lockForMonth(CARRIED_OVER);
+                // Calls the player saved but never submitted still count; without any, last month's do.
+                sheet.lockForMonth(sheet.isDraft() ? "Locked automatically (last saved calls)"
+                        : CARRIED_OVER);
             } else {
                 sheet.lockForMonth(sheet.getNote());
             }
@@ -145,20 +150,86 @@ public class CallService {
         return view(current, team, month, true);
     }
 
+    // Keeps the calls as they stand on the player's screen without submitting them. The 2x pick may
+    // still be missing. Not logged: the page saves after every change. Calls already submitted stay
+    // submitted, with the change.
+    @Transactional
+    public CallSheetView saveDraft(int leagueId, String email, int month, Map<String, String> directions, String levered) {
+        Team team = memberOrThrow(leagueId, email);
+        League current = rosters.lock(leagueId);
+        LeagueRosters held = rosters.rosters(leagueId);
+        CallSheet sheet = openSheetOrThrow(current, team, month, held);
+        List<String> tickers = tickersOf(held, team.getId(), month);
+        Map<String, String> sent = directions == null ? Map.of() : directions;
+        if (!sent.keySet().equals(new HashSet<>(tickers)) || levered != null && !tickers.contains(levered)) {
+            throw new LeagueException(HttpStatus.CONFLICT, "Your " + label(current, month)
+                    + " roster has changed since you opened this page, so here it is as it stands now.");
+        }
+        for (Map.Entry<String, String> call : sent.entrySet()) {
+            if (!LONG.equals(call.getValue()) && !SHORT.equals(call.getValue())) {
+                throw new LeagueException(HttpStatus.BAD_REQUEST, "Choose long or short for " + call.getKey() + ".");
+            }
+        }
+        applyPicks(team.getId(), month, sent, levered);
+        sheet.saveDraft(clock.instant());
+        return view(current, team, month, true);
+    }
+
+    // Puts last month's calls and 2x pick into the open month, spot by spot: a stock that has arrived
+    // since takes the call of the one it replaced.
+    @Transactional
+    public CallSheetView copyPrevious(int leagueId, String email, int month) {
+        Team team = memberOrThrow(leagueId, email);
+        League current = rosters.lock(leagueId);
+        LeagueRosters held = rosters.rosters(leagueId);
+        CallSheet sheet = openSheetOrThrow(current, team, month, held);
+        if (month == 0) {
+            throw new LeagueException(HttpStatus.CONFLICT, "This is the first month, so there are no earlier calls to copy.");
+        }
+        Carried before = carriedCalls(team.getId(), month, held);
+        applyPicks(team.getId(), month, before.directions(), before.levered());
+        sheet.saveDraft(clock.instant());
+        return view(current, team, month, true);
+    }
+
+    private CallSheet openSheetOrThrow(League current, Team team, int month, LeagueRosters held) {
+        if (!isOpen(current, month)) {
+            throw new LeagueException(HttpStatus.CONFLICT, "Calls for this month are not open.");
+        }
+        CallSheet sheet = ensureSheet(team.getId(), month, held);
+        if (sheet.isLocked()) {
+            throw new LeagueException(HttpStatus.CONFLICT, "This month has started, so its calls are locked.");
+        }
+        return sheet;
+    }
+
+    // A month's calls are final, and open to everyone, once it has started.
+    public static boolean hasLocked(League league, int month) {
+        return month >= 0 && month < league.getSeasonMonths()
+                && (month <= league.getCurrentMonth() || league.getStatus() == LeagueStatus.COMPLETE);
+    }
+
+    // Whether this viewer may see this team's calls: their own always, anyone's once the month locks.
+    public static boolean canSee(League league, Team team, String viewerEmail, int month) {
+        return isOwner(team, viewerEmail) || hasLocked(league, month);
+    }
+
+    static boolean isOwner(Team team, String viewerEmail) {
+        return viewerEmail != null && viewerEmail.equalsIgnoreCase(team.getOwnerEmail());
+    }
+
     // What a player sees for their own team, or what anyone sees for a team after its month has locked.
     public CallSheetView viewFor(int leagueId, String viewerEmail, long teamId, int month) {
         Team team = league.seatedTeams(leagueId).stream().filter(t -> t.getId() == teamId).findFirst()
                 .orElseThrow(() -> new LeagueException(HttpStatus.NOT_FOUND, "No such team."));
-        boolean own = viewerEmail != null && viewerEmail.equalsIgnoreCase(team.getOwnerEmail());
         League current = league.league(leagueId);
-        boolean locked = (month >= 0 && month <= current.getCurrentMonth()) || current.getStatus() == LeagueStatus.COMPLETE;
-        if (!own && !locked) {
-            throw new LeagueException(HttpStatus.FORBIDDEN, "These calls stay hidden until the month locks.");
-        }
         if (month < 0 || month >= current.getSeasonMonths()) {
             throw new LeagueException(HttpStatus.BAD_REQUEST, "There is no such month.");
         }
-        return view(current, team, month, own);
+        if (!canSee(current, team, viewerEmail, month)) {
+            throw new LeagueException(HttpStatus.FORBIDDEN, "These calls stay hidden until the month locks.");
+        }
+        return view(current, team, month, isOwner(team, viewerEmail));
     }
 
     public CallSheetView viewOwn(int leagueId, String email, int month) {
@@ -247,13 +318,23 @@ public class CallService {
     }
 
     // Returns the team's sheet for the month, creating it if needed. A new sheet copies last month's
-    // calls, or starts with long on every stock when there is no earlier month. Calls belong to the
-    // roster spot: a stock that has just arrived takes the call of the one it replaced.
+    // calls, or starts with long on every stock when there is no earlier month.
     private CallSheet ensureSheet(long teamId, int month, LeagueRosters held) {
         Optional<CallSheet> existing = sheets.findByTeamIdAndMonthIndex(teamId, month);
         if (existing.isPresent()) {
             return existing.get();
         }
+        Carried carried = carriedCalls(teamId, month, held);
+        applyPicks(teamId, month, carried.directions(), carried.levered());
+        return sheets.save(new CallSheet(teamId, month, false, null));
+    }
+
+    private record Carried(Map<String, String> directions, String levered) {
+    }
+
+    // Last month's calls on this month's roster. Calls belong to the roster spot: a stock that has
+    // just arrived takes the call of the one it replaced.
+    private Carried carriedCalls(long teamId, int month, LeagueRosters held) {
         Map<String, CallPick> previous = new HashMap<>();
         for (CallPick pick : calls.findByTeamIdAndMonthIndex(teamId, month - 1)) {
             previous.put(pick.getTicker(), pick);
@@ -271,8 +352,7 @@ public class CallService {
                 levered = slot.getTicker();
             }
         }
-        applyPicks(teamId, month, dirs, levered);
-        return sheets.save(new CallSheet(teamId, month, false, null));
+        return new Carried(dirs, levered);
     }
 
     private void ensureLevered(long teamId, int month, List<String> tickers) {
@@ -323,70 +403,109 @@ public class CallService {
         }
     }
 
-    private Map<String, Stock> stockByTicker() {
-        Map<String, Stock> out = new HashMap<>();
-        for (Stock s : stocks.findAll()) {
-            out.put(s.getTicker(), s);
-        }
-        return out;
-    }
-
+    // The rows are the month's own roster in spot order, so a traded stock shows in the months it
+    // counted for and no others. The open month shows the calls that would be carried over until the
+    // player saves some.
     private CallSheetView view(League current, Team team, int month, boolean own) {
         Optional<CallSheet> sheet = sheets.findByTeamIdAndMonthIndex(team.getId(), month);
-        Map<String, DailyPrice> latest = latestPrices();
-        Map<String, Stock> byTicker = stockByTicker();
-        // Each stock's close at the start of this month (the previous month-end) and, once the month is
-        // final, at its end, so finished months show the prices they were scored on.
-        boolean finished = month < current.getCurrentMonth() || current.getStatus() == LeagueStatus.COMPLETE;
-        Map<String, BigDecimal> startClose = new HashMap<>();
-        Map<String, BigDecimal> endClose = new HashMap<>();
-        if (current.getStatus() == LeagueStatus.IN_SEASON || current.getStatus() == LeagueStatus.COMPLETE) {
-            for (PriceSnapshot snap : snapshots.findByLeagueId(current.getId())) {
-                if (snap.effective() == null) continue;
-                if (snap.getMonthIndex() == month - 1) startClose.put(snap.getTicker(), snap.effective());
-                if (finished && snap.getMonthIndex() == month) endClose.put(snap.getTicker(), snap.effective());
-            }
-        }
-        List<CallRow> rows = new ArrayList<>();
+        LeagueRosters held = rosters.rosters(current.getId());
+        List<RosterSlot> roster = held.teamAt(team.getId(), month);
+        boolean open = isOpen(current, month);
+        boolean locked = hasLocked(current, month) || sheet.map(CallSheet::isLocked).orElse(false);
+
+        Map<String, String> directions = new HashMap<>();
         String leveredTicker = null;
         for (CallPick pick : calls.findByTeamIdAndMonthIndex(team.getId(), month)) {
-            Stock stock = byTicker.get(pick.getTicker());
-            DailyPrice price = stock == null ? null : latest.get(pick.getTicker());
-            rows.add(new CallRow(pick.getTicker(), stock == null ? "" : stock.getName(),
-                    stock == null ? "" : stock.getSector(), pick.getDirection(), pick.isLevered(),
-                    price == null ? null : price.getClosePrice(), startClose.get(pick.getTicker()),
-                    endClose.get(pick.getTicker())));
+            directions.put(pick.getTicker(), pick.getDirection());
             if (pick.isLevered()) {
                 leveredTicker = pick.getTicker();
             }
         }
-        rows.sort(Comparator.comparing(CallRow::ticker));
-        boolean submitted = sheet.map(CallSheet::isSubmitted).orElse(false);
-        boolean locked = sheet.map(CallSheet::isLocked).orElse(false);
-        return new CallSheetView(month, label(current, month), own && isOpen(current, month) && !locked,
-                submitted, sheet.map(CallSheet::getNote).orElse(null), leveredTicker, rows, locked);
-    }
-
-    private Map<String, DailyPrice> latestPrices() {
-        Map<String, DailyPrice> out = new HashMap<>();
-        Map<Integer, String> tickerById = new HashMap<>();
-        for (Stock s : stocks.findAll()) {
-            tickerById.put(s.getId(), s.getTicker());
+        if (open && sheet.isEmpty()) {
+            Carried carried = carriedCalls(team.getId(), month, held);
+            directions = carried.directions();
+            leveredTicker = carried.levered();
         }
+
+        Map<Integer, Stock> stockById = new HashMap<>();
+        for (Stock stock : stocks.findAll()) {
+            stockById.put(stock.getId(), stock);
+        }
+        Map<Integer, DailyPrice> latest = new HashMap<>();
         for (DailyPrice price : prices.findLatestForEachStock()) {
-            String ticker = tickerById.get(price.getStockId());
-            if (ticker != null) {
-                out.put(ticker, price);
+            latest.put(price.getStockId(), price);
+        }
+        Map<Integer, RosterPrices.Quote> recent = open
+                ? returns.quotes(roster.stream().map(RosterSlot::getStockId).toList()) : Map.of();
+        // Each stock's close at the start of this month (the previous month-end) and, once the month is
+        // final, at its end, so finished months show the prices they were scored on.
+        boolean finished = month < current.getCurrentMonth() || current.getStatus() == LeagueStatus.COMPLETE;
+        Map<Integer, BigDecimal> startClose = new HashMap<>();
+        Map<Integer, BigDecimal> endClose = new HashMap<>();
+        if (current.getStatus() == LeagueStatus.IN_SEASON || current.getStatus() == LeagueStatus.COMPLETE) {
+            for (PriceSnapshot snap : snapshots.findByLeagueId(current.getId())) {
+                if (snap.effective() == null) continue;
+                if (snap.getMonthIndex() == month - 1) startClose.put(snap.getStockId(), snap.effective());
+                if (finished && snap.getMonthIndex() == month) endClose.put(snap.getStockId(), snap.effective());
             }
         }
-        return out;
+        Map<Integer, String> before = new HashMap<>();
+        for (RosterSlot slot : held.teamAt(team.getId(), month - 1)) {
+            before.put(slot.getSpotId(), slot.getTicker());
+        }
+
+        List<CallRow> rows = new ArrayList<>();
+        for (RosterSlot slot : roster) {
+            Stock stock = stockById.get(slot.getStockId());
+            DailyPrice price = latest.get(slot.getStockId());
+            BigDecimal close = price == null ? null : price.getClosePrice();
+            BigDecimal start = startClose.get(slot.getStockId());
+            BigDecimal end = endClose.get(slot.getStockId());
+            String direction = directions.get(slot.getTicker());
+            boolean levered = slot.getTicker().equals(leveredTicker);
+            Double returnPct = null;
+            Double points = null;
+            BigDecimal now = finished ? end : close;
+            if (locked && start != null && now != null && start.signum() != 0) {
+                double ret = now.doubleValue() / start.doubleValue() - 1;
+                returnPct = ret * 100;
+                points = direction == null ? null : Scoring.points(ret, direction, levered);
+            }
+            String previous = before.get(slot.getSpotId());
+            RosterPrices.Quote quote = recent.get(slot.getStockId());
+            rows.add(new CallRow(slot.getTicker(), stock == null ? "" : stock.getName(),
+                    stock == null ? "" : stock.getSector(), direction, levered, close, start, end,
+                    slot.getSpotId(), RosterSpots.labelFor(slot.getSpotId()), returnPct, points,
+                    quote == null ? null : quote.return1m(),
+                    month > 0 && previous != null && !previous.equals(slot.getTicker()) ? previous : null));
+        }
+        boolean submitted = sheet.map(CallSheet::isSubmitted).orElse(false);
+        String note = sheet.map(CallSheet::getNote).orElse(null);
+        SheetState state = locked ? SheetState.LOCKED : !open ? SheetState.NOT_OPEN : submitted ? SheetState.SUBMITTED
+                : sheet.map(CallSheet::isDraft).orElse(false) ? SheetState.DRAFT : SheetState.UNTOUCHED;
+        return new CallSheetView(month, label(current, month), own && open && !locked,
+                submitted, note, leveredTicker, rows, locked, state,
+                locked && note != null && note.toLowerCase(Locale.US).contains("carried over"),
+                sheet.map(CallSheet::savedAt).orElse(null), MoveCalendar.locksAt(current, month), finished);
     }
 
+    // Where a month's sheet stands. UNTOUCHED: open, and last month's calls will be carried over
+    // unless the player changes something. DRAFT: saved but not submitted.
+    public enum SheetState { NOT_OPEN, UNTOUCHED, DRAFT, SUBMITTED, LOCKED }
+
+    // direction is null when the team made no call on the stock. returnPct (in percent) and points are
+    // filled in for months that have started: at the month's closing prices once it is finished, and at
+    // the latest close while it is live. return1m is there for the open month, to help choose. replaces
+    // is the stock that held the spot the month before, when it was traded or dropped.
     public record CallRow(String ticker, String name, String sector, String direction, boolean levered, BigDecimal price,
-                          BigDecimal startPrice, BigDecimal endPrice) {
+                          BigDecimal startPrice, BigDecimal endPrice, int spot, String spotLabel, Double returnPct,
+                          Double points, Double return1m, String replaces) {
     }
 
+    // carriedOver is true for a locked month whose calls came from the month before. locksAt is when
+    // the month starts in New York; finished says its points are final.
     public record CallSheetView(int month, String label, boolean editable, boolean submitted, String note,
-                                String levered, List<CallRow> picks, boolean locked) {
+                                String levered, List<CallRow> picks, boolean locked, SheetState state,
+                                boolean carriedOver, Instant savedAt, Instant locksAt, boolean finished) {
     }
 }

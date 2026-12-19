@@ -260,7 +260,7 @@ Start the backend and frontend as in [Run it locally in two minutes](#run-it-loc
 2. Friends join straight away with the **invite link** (or its code). Anyone else can ask to join an open league, and the commissioner accepts or declines. Bot teams fill the empty seats when the draft starts.
 3. The **draft** starts by itself at the set time, or when the commissioner starts it. Bots pick on their turns; players pick in the Draft room, where they can also line up a **queue** of favourites. If a player's time runs out, the first queued stock that fits the round is drafted for them, or a random one if none fits. **Autodraft** makes a player's picks the same way, as soon as they come up.
 4. After the draft the commissioner **starts the season**.
-5. Each month, players set long or short on every roster stock and one 2x pick, then submit. Calls lock when the month starts; a player who does not submit carries over last month's calls. Bots submit random calls.
+5. Each month, players set long or short on every roster stock and one 2x pick, then submit. Calls lock when the month starts; calls that were saved but not submitted still count, and a player who saved nothing carries over last month's calls. Bots submit random calls.
 6. Each month closes by itself once it is over and its prices are in. The commissioner can also close it, or correct a price by hand; corrections are recorded in the league's log.
 
 The commissioner does all of this under the league's **Settings**, where every player can also rename their team, change its color, or leave before the draft. The site admin can do the same in every league, and runs the ones without a commissioner (all leagues made before commissioners existed).
