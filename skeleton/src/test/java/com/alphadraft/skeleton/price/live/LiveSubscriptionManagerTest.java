@@ -8,11 +8,11 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.alphadraft.skeleton.league.DraftPick;
-import com.alphadraft.skeleton.league.DraftPickRepository;
 import com.alphadraft.skeleton.league.League;
 import com.alphadraft.skeleton.league.LeagueRepository;
 import com.alphadraft.skeleton.league.LeagueStatus;
+import com.alphadraft.skeleton.league.RosterService;
+import com.alphadraft.skeleton.league.RosterSlot;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -65,7 +65,7 @@ class LiveSubscriptionManagerTest {
     private final LivePriceService prices = new LivePriceService(source,
             new StoredCloses().close("GOOG", "2026-12-16", "175.0000").book(), scheduler, clock);
     private final LeagueRepository leagues = mock(LeagueRepository.class);
-    private final DraftPickRepository picks = mock(DraftPickRepository.class);
+    private final RosterService rosters = mock(RosterService.class);
 
     private static League league(int id, LeagueStatus status) {
         League league = mock(League.class);
@@ -74,16 +74,10 @@ class LiveSubscriptionManagerTest {
         return league;
     }
 
-    private static List<DraftPick> drafted(int leagueId, String... tickers) {
-        List<DraftPick> out = new ArrayList<>();
-        int overall = 1;
+    private static List<RosterSlot> drafted(int leagueId, String... tickers) {
+        List<RosterSlot> out = new ArrayList<>();
         for (String ticker : tickers) {
-            DraftPick pick = new DraftPick(leagueId, overall, 1, 1L, overall);
-            if (ticker != null) {
-                pick.make(overall, ticker, Instant.EPOCH);
-            }
-            out.add(pick);
-            overall++;
+            out.add(new RosterSlot(leagueId, 1L, 1, out.size() + 1, ticker, 0));
         }
         return out;
     }
@@ -97,15 +91,15 @@ class LiveSubscriptionManagerTest {
                 league(4, LeagueStatus.COMPLETE),
                 league(5, LeagueStatus.DRAFTING));
         when(leagues.findAll()).thenReturn(all);
-        when(picks.findByLeagueIdOrderByOverallAsc(1)).thenReturn(drafted(1, "MSFT", "AAPL"));
-        when(picks.findByLeagueIdOrderByOverallAsc(2)).thenReturn(drafted(2, "NVDA", "aapl"));
-        when(picks.findByLeagueIdOrderByOverallAsc(3)).thenReturn(drafted(3, "XOM"));
-        when(picks.findByLeagueIdOrderByOverallAsc(4)).thenReturn(drafted(4, "TSLA"));
-        when(picks.findByLeagueIdOrderByOverallAsc(5)).thenReturn(drafted(5, "AMD", null));
+        when(rosters.owned(1)).thenReturn(drafted(1, "MSFT", "AAPL"));
+        when(rosters.owned(2)).thenReturn(drafted(2, "NVDA", "aapl"));
+        when(rosters.owned(3)).thenReturn(drafted(3, "XOM"));
+        when(rosters.owned(4)).thenReturn(drafted(4, "TSLA"));
+        when(rosters.owned(5)).thenReturn(drafted(5, "AMD"));
     }
 
     private LiveSubscriptionManager manager(int maxSymbols) {
-        return new LiveSubscriptionManager(source, prices, leagues, picks, scheduler, clock, maxSymbols);
+        return new LiveSubscriptionManager(source, prices, leagues, rosters, scheduler, clock, maxSymbols);
     }
 
     @Test
@@ -149,7 +143,7 @@ class LiveSubscriptionManagerTest {
 
         // The app.live.max-symbols setting caps it the same way.
         RecordingSource roomy = new RecordingSource();
-        new LiveSubscriptionManager(roomy, prices, leagues, picks, scheduler, clock, 2).refreshDrafted();
+        new LiveSubscriptionManager(roomy, prices, leagues, rosters, scheduler, clock, 2).refreshDrafted();
         assertEquals(List.of("AAPL", "MSFT"), roomy.lastStreamed());
     }
 

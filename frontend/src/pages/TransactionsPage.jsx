@@ -2,7 +2,7 @@ import { Fragment, useCallback, useState } from 'react';
 import { Link } from 'react-router';
 import { TeamName } from '../components/trades/pieces.jsx';
 import EmptyState from '../components/ui/EmptyState.jsx';
-import ErrorState from '../components/ui/ErrorState.jsx';
+import LoadFailed from '../components/trades/LoadFailed.jsx';
 import { PageSkeleton } from '../components/ui/Skeleton.jsx';
 import useTradeData from '../hooks/useTradeData.js';
 import { paths } from '../routes/paths.js';
@@ -16,10 +16,10 @@ const TYPES = { TRADE: 'Trade', PICKUP: 'Add / drop', VETO: 'Vetoed' };
 function TransactionsPage({ leagueId, token, onUnauthorized }) {
   const [page, setPage] = useState(0);
   const load = useCallback(() => getTransactions(leagueId, page, token), [leagueId, page, token]);
-  const { data, error, isLoading, reload } = useTradeData(load, onUnauthorized);
+  const { data, error, status, isLoading, reload } = useTradeData(load, onUnauthorized);
 
   if (isLoading && !data) return <PageSkeleton label="Loading transactions…" />;
-  if (!data) return <ErrorState as="h1" title="Could not load transactions" message={error} onRetry={reload} />;
+  if (!data) return <LoadFailed leagueId={leagueId} title="Could not load transactions" status={status} message={error} onRetry={reload} />;
 
   const turning = data.page !== page && !error;
   return (

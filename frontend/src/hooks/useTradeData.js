@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 // Loads one trade screen's data and reloads it when the player comes back to the tab, since offers
 // are answered and expire while they are away. load must be stable (useCallback).
 export default function useTradeData(load, onUnauthorized) {
-  const [state, setState] = useState({ data: null, error: null, isLoading: true });
+  const [state, setState] = useState({ data: null, error: null, status: null, isLoading: true });
   const latest = useRef(0);
   const onUnauthorizedRef = useRef(onUnauthorized);
   useEffect(() => {
@@ -15,12 +15,12 @@ export default function useTradeData(load, onUnauthorized) {
     const request = latest.current;
     return load().then(
       (data) => {
-        if (request === latest.current) setState({ data, error: null, isLoading: false });
+        if (request === latest.current) setState({ data, error: null, status: null, isLoading: false });
       },
       (err) => {
         if (err?.status === 401) onUnauthorizedRef.current?.();
         // A failed refresh keeps what is already on the screen.
-        if (request === latest.current) setState((old) => ({ data: old.data, error: err.message, isLoading: false }));
+        if (request === latest.current) setState((old) => ({ data: old.data, error: err.message, status: err.status, isLoading: false }));
       },
     );
   }, [load]);

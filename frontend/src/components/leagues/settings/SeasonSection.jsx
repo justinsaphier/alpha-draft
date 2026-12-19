@@ -54,7 +54,7 @@ function stageOf(view) {
       return { text: 'The draft is on. Bots pick on their own, and a player who runs out of time gets a pick made for them.' };
     case 'PRESEASON':
       return {
-        text: `The draft is done. Start the season once everyone has made their ${view.monthLabels[0]} calls.`,
+        text: `The draft is done. The season starts by itself when ${view.monthLabels[0]} begins, at least a day after the draft, so you only need this to start early.`,
         blocked: view.firstMonth ? null : 'Set the season’s first month first, under League.',
         button: 'Start the season',
         title: 'Start the season?',

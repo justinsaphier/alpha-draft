@@ -98,8 +98,8 @@ export function actionItems({ summary, overview, pendingTrades = 0, locksAt = nu
   if (status === 'PRESEASON' && summary.canManage) {
     items.push({
       id: 'season',
-      text: 'Start the season',
-      detail: 'The draft is done and calls are open',
+      text: 'The season is ready',
+      detail: 'It starts by itself with the first month. You can also start it now.',
       action: 'Run the league',
       to: `${paths.leagueSettings(id)}?section=season`,
     });

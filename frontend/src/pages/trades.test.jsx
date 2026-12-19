@@ -200,7 +200,7 @@ describe('TradesPage', () => {
   });
 
   it('says why trading is closed and offers a retry when loading fails', async () => {
-    routes['GET /leagues/3/trades'] = () => json(403, { message: 'Only league members can see this.' });
+    routes['GET /leagues/3/trades'] = () => json(500, { message: 'Only league members can see this.' });
     show(<TradesPage {...PROPS} />, '/leagues/3/trades');
     expect(await screen.findByText('Only league members can see this.')).toBeInTheDocument();
 

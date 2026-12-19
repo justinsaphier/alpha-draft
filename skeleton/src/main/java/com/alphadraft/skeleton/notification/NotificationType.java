@@ -17,7 +17,7 @@ public enum NotificationType {
     MONTH_SCORED("Month results", "Your points and rank when a month is scored.", "month results", false, true, Duration.ofDays(1)),
     LEAGUE_WON("League wins", "When you win a league.", "league wins", true, true, Duration.ofDays(1)),
     TRADES("Trades", "Offers, answers, vetoes and waiver claims.", "trade updates", false, true, Duration.ofHours(1)),
-    LEAGUE_JOINED("League requests", "When a league accepts you.", "leagues accepted you", false, true, Duration.ofDays(1));
+    LEAGUE_JOINED("League requests", "When a league accepts you, or someone asks to join yours.", "league requests", false, true, Duration.ofDays(1));
 
     private final String label;
     private final String description;

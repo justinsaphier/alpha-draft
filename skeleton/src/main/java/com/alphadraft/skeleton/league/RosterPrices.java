@@ -55,6 +55,11 @@ public class RosterPrices {
         return out;
     }
 
+    // Each stock's last close on or shortly before a day.
+    public Map<Integer, DailyPrice> lastCloses(Collection<Integer> stockIds, LocalDate day) {
+        return closesOn(stockIds, day);
+    }
+
     public Optional<BigDecimal> lastClose(int stockId) {
         return Optional.ofNullable(closesOn(List.of(stockId), today()).get(stockId)).map(DailyPrice::getClosePrice);
     }

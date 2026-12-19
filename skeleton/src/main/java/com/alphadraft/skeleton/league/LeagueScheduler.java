@@ -14,7 +14,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 // Background work for every league: starts the draft at the admin's draft time, picks for players
-// whose timer has run out, and closes a month once its prices are in. A failure in one league is
+// whose timer has run out, starts the season with its first month, and closes a month once its prices are in. A failure in one league is
 // logged and does not stop the others.
 @Component
 public class LeagueScheduler {
@@ -67,6 +67,23 @@ public class LeagueScheduler {
                 draft.autoPickExpired(current.getId());
             } catch (RuntimeException e) {
                 log.warn("{}: timer pick failed: {}", current.getName(), e.getMessage());
+            }
+        }
+    }
+
+    // Starts each season once its first month has begun (see SeasonService.startIfDue).
+    @Scheduled(initialDelayString = "${app.league.season-check-ms:60000}", fixedDelayString = "${app.league.season-check-ms:60000}")
+    public void startSeasonWhenDue() {
+        for (League current : league.all()) {
+            if (current.getStatus() != LeagueStatus.PRESEASON) {
+                continue;
+            }
+            try {
+                if (season.startIfDue(current.getId())) {
+                    log.info("{}: season started automatically", current.getName());
+                }
+            } catch (RuntimeException e) {
+                log.warn("{}: automatic season start failed: {}", current.getName(), e.getMessage());
             }
         }
     }

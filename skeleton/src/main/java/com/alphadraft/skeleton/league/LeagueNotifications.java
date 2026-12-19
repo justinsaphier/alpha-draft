@@ -111,6 +111,15 @@ public class LeagueNotifications {
                         + button("Open the league", team, ""), null);
     }
 
+    // To the commissioner, who may not have a team in the league. The site admin's own leagues have none.
+    public void joinRequested(League league, Team team) {
+        if (league.getCommissionerEmail() != null) {
+            center.tell(league.getCommissionerEmail(), NotificationType.LEAGUE_JOINED, league.getName() + ": a request to join",
+                    team.getName() + " would like to play in " + league.getName() + ". Accept or turn down the request before the draft."
+                            + button("Answer the request", team, "/settings?section=players"), null);
+        }
+    }
+
     // ---- Trades and waivers ------------------------------------------------------------------------
 
     // The words come from TradeService and FreeAgentService, through MoveNotifications.

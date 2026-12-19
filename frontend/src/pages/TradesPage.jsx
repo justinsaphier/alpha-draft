@@ -4,7 +4,7 @@ import { useToast } from '../components/toast/useToast.js';
 import TradeCard from '../components/trades/TradeCard.jsx';
 import TradeDialog from '../components/trades/TradeDialog.jsx';
 import EmptyState from '../components/ui/EmptyState.jsx';
-import ErrorState from '../components/ui/ErrorState.jsx';
+import LoadFailed from '../components/trades/LoadFailed.jsx';
 import { PageSkeleton } from '../components/ui/Skeleton.jsx';
 import { refreshPendingTrades } from '../hooks/usePendingTrades.js';
 import useTradeData from '../hooks/useTradeData.js';
@@ -35,7 +35,7 @@ function tabsFor(data, wanted) {
 // /leagues/:leagueId/trades: offers waiting for you, the ones you sent, and the league's trades.
 function TradesPage({ leagueId, token, onUnauthorized }) {
   const load = useCallback(() => getTrades(leagueId, token), [leagueId, token]);
-  const { data, error, isLoading, reload } = useTradeData(load, onUnauthorized);
+  const { data, error, status, isLoading, reload } = useTradeData(load, onUnauthorized);
   const [params, setParams] = useSearchParams();
   const [asking, setAsking] = useState(null);
   const [reason, setReason] = useState('');
@@ -44,7 +44,7 @@ function TradesPage({ leagueId, token, onUnauthorized }) {
   const baseId = useId();
 
   if (isLoading && !data) return <PageSkeleton label="Loading trades…" />;
-  if (!data) return <ErrorState as="h1" title="Could not load trades" message={error} onRetry={reload} />;
+  if (!data) return <LoadFailed leagueId={leagueId} title="Could not load trades" status={status} message={error} onRetry={reload} />;
 
   const { window: rules, myTeamId } = data;
   const tabs = tabsFor(data, params.get('tab'));

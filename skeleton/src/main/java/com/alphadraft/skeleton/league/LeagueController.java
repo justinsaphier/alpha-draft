@@ -109,9 +109,13 @@ public class LeagueController {
     private final DraftPresence presence;
     private final Clock clock;
 
+    private final LeagueNotifications notifications;
+
     public LeagueController(LeagueService league, DraftService draft, CallService calls, SeasonService season,
                             StockRepository stocks, DailyPriceRepository prices, UserRepository users,
-                            TrophyRepository trophies, DraftPresence presence, Clock clock) {
+                            TrophyRepository trophies, DraftPresence presence, Clock clock,
+                            LeagueNotifications notifications) {
+        this.notifications = notifications;
         this.league = league;
         this.draft = draft;
         this.calls = calls;
@@ -165,7 +169,8 @@ public class LeagueController {
     @PostMapping("/{leagueId}/join")
     public ResponseEntity<Summary> join(@PathVariable int leagueId, Authentication principal,
                                         @RequestBody Map<String, String> body) {
-        league.join(leagueId, principal.getName(), body == null ? null : body.get("teamName"));
+        Team team = league.join(leagueId, principal.getName(), body == null ? null : body.get("teamName"));
+        notifications.joinRequested(league.league(leagueId), team);
         return ResponseEntity.status(HttpStatus.CREATED).body(buildSummary(leagueId, principal));
     }
 

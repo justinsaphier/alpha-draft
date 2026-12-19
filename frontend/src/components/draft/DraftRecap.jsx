@@ -29,7 +29,7 @@ function DraftRecap({ draft, leagueId, byTicker, canManage, onOpen }) {
           )}
           {isFresh && canManage && (
             <Link className="button" to={paths.leagueSettings(leagueId)}>
-              Start the season in Settings
+              Season settings
             </Link>
           )}
           {!isFresh && (

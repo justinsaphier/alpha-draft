@@ -4,7 +4,7 @@ import { useToast } from '../components/toast/useToast.js';
 import ConfirmDialog from '../components/trades/ConfirmDialog.jsx';
 import { Return, StockLine } from '../components/trades/pieces.jsx';
 import EmptyState from '../components/ui/EmptyState.jsx';
-import ErrorState from '../components/ui/ErrorState.jsx';
+import LoadFailed from '../components/trades/LoadFailed.jsx';
 import { PageSkeleton } from '../components/ui/Skeleton.jsx';
 import useTradeData from '../hooks/useTradeData.js';
 import { paths } from '../routes/paths.js';
@@ -18,14 +18,14 @@ const PAGE_SIZE = 25;
 // the same roster spot, or claim a stock that is on waivers.
 function MovesPage({ leagueId, token, onUnauthorized }) {
   const load = useCallback(() => getFreeAgents(leagueId, token), [leagueId, token]);
-  const { data, error, isLoading, reload } = useTradeData(load, onUnauthorized);
+  const { data, error, status, isLoading, reload } = useTradeData(load, onUnauthorized);
   const [params, setParams] = useSearchParams();
   const [confirming, setConfirming] = useState(false);
   const [withdrawing, setWithdrawing] = useState(null);
   const toast = useToast();
 
   if (isLoading && !data) return <PageSkeleton label="Loading free agents…" />;
-  if (!data) return <ErrorState as="h1" title="Could not load free agents" message={error} onRetry={reload} />;
+  if (!data) return <LoadFailed leagueId={leagueId} title="Could not load free agents" status={status} message={error} onRetry={reload} />;
 
   const back = (
     <Link className="button" to={paths.trades(leagueId)}>

@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useToast } from '../components/toast/useToast.js';
 import { StockLine } from '../components/trades/pieces.jsx';
 import EmptyState from '../components/ui/EmptyState.jsx';
-import ErrorState from '../components/ui/ErrorState.jsx';
+import LoadFailed from '../components/trades/LoadFailed.jsx';
 import { PageSkeleton } from '../components/ui/Skeleton.jsx';
 import { refreshPendingTrades } from '../hooks/usePendingTrades.js';
 import useTradeData from '../hooks/useTradeData.js';
@@ -27,7 +27,7 @@ function ProposeTradePage({ leagueId, token, onUnauthorized }) {
     ]);
     return { desk, original: center?.incoming.find((trade) => trade.id === counterId) ?? null };
   }, [leagueId, token, counterId]);
-  const { data, error, isLoading, reload } = useTradeData(load, onUnauthorized);
+  const { data, error, status, isLoading, reload } = useTradeData(load, onUnauthorized);
   // null until the player touches a spot: until then a counter-offer shows the spots it answers.
   const [chosen, setChosen] = useState(null);
   const [message, setMessage] = useState('');
@@ -46,7 +46,7 @@ function ProposeTradePage({ leagueId, token, onUnauthorized }) {
   }, [reviewing]);
 
   if (isLoading && !data) return <PageSkeleton label="Loading rosters…" />;
-  if (!data) return <ErrorState as="h1" title="Could not load the rosters" message={error} onRetry={reload} />;
+  if (!data) return <LoadFailed leagueId={leagueId} title="Could not load the rosters" status={status} message={error} onRetry={reload} />;
 
   const { desk, original } = data;
   const back = (

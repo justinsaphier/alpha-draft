@@ -194,6 +194,14 @@ class LeagueAccessTest {
     }
 
     @Test
+    void askingToJoinTellsTheCommissioner() throws Exception {
+        assertEquals(201, status(json(post("/leagues/" + leagueId + "/join"), "{\"teamName\":\"Askers\"}"), outsider));
+
+        verify(notifications).joinRequested(argThat(asked -> asked.isRunBy(commissioner.getEmail())),
+                argThat(team -> team.getName().equals("Askers")));
+    }
+
+    @Test
     void acceptingARequestTellsThePlayer() throws Exception {
         assertEquals(204, status(post(manage("/teams/" + pendingTeam + "/accept")), commissioner));
 

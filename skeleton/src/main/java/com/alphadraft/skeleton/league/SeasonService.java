@@ -6,6 +6,8 @@ import com.alphadraft.skeleton.repository.DailyPriceRepository;
 import com.alphadraft.skeleton.repository.StockRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.Optional;
 import java.time.YearMonth;
@@ -60,6 +62,11 @@ public class SeasonService {
 
     private static final Logger log = LoggerFactory.getLogger(SeasonService.class);
 
+    // The least time between the end of the draft and a season that starts by itself.
+    static final Duration TIME_FOR_CALLS = Duration.ofDays(1);
+    // A close this long before the month is too old to count from. Covers a long holiday weekend.
+    private static final int STALE_START_DAYS = 6;
+
     public record LiveRow(String ticker, String name, String direction, boolean levered, BigDecimal startPrice,
                           BigDecimal livePrice, double returnPct, double points) {
     }
@@ -76,12 +83,16 @@ public class SeasonService {
     private final TrophyRepository trophies;
     private final Clock clock;
     private final ApplicationEventPublisher events;
+    private final RosterPrices rosterPrices;
+    private final LeagueAuditRepository audit;
 
     public SeasonService(LeagueService league, LeagueNotifications notifications, CallService calls,
                          CallPickRepository callPicks, RosterService rosters,
                          PriceSnapshotRepository snapshots, DailyPriceRepository prices, StockRepository stocks,
                          TeamRepository teams, TrophyRepository trophies, Clock clock,
-                         ApplicationEventPublisher events) {
+                         ApplicationEventPublisher events, RosterPrices rosterPrices, LeagueAuditRepository audit) {
+        this.rosterPrices = rosterPrices;
+        this.audit = audit;
         this.teams = teams;
         this.trophies = trophies;
         this.clock = clock;
@@ -96,8 +107,49 @@ public class SeasonService {
         this.stocks = stocks;
     }
 
+    // Starting by hand: points count from the latest closing prices.
     @Transactional
     public void startSeason(int leagueId) {
+        startSeason(leagueId, latestByStockId());
+    }
+
+    // Starts the season by itself once its first month has begun, with points counting from the last close
+    // before the month. Players always get a day to set their calls: after a draft that ended late, the
+    // season starts a day later, from the latest close. A league whose first month has gone by altogether
+    // is left to its commissioner. Returns false (and changes nothing) when it is not time.
+    @Transactional
+    public boolean startIfDue(int leagueId) {
+        League current = rosters.lock(leagueId);
+        if (current.getStatus() != LeagueStatus.PRESEASON || current.getFirstMonth() == null) {
+            return false;
+        }
+        Instant now = clock.instant();
+        YearMonth first = LeagueService.parseMonth(current.getFirstMonth());
+        if (!YearMonth.from(now.atZone(MoveCalendar.MARKET_ZONE)).equals(first)) {
+            return false;
+        }
+        Instant monthStart = first.atDay(1).atStartOfDay(MoveCalendar.MARKET_ZONE).toInstant();
+        Instant drafted = audit.findFirstByLeagueIdAndActionOrderByAtDesc(leagueId, "DRAFT").map(LeagueAudit::getAt)
+                .orElse(Instant.EPOCH);
+        if (now.isBefore(drafted.plus(TIME_FOR_CALLS))) {
+            return false;
+        }
+        List<Integer> held = scoredStocks(current, 0).stream().map(RosterStock::stockId).toList();
+        Map<Integer, DailyPrice> start = drafted.isBefore(monthStart)
+                ? rosterPrices.lastCloses(held, first.atDay(1).minusDays(1)) : latestByStockId();
+        LocalDate fresh = first.atDay(1).minusDays(STALE_START_DAYS);
+        for (Integer stockId : held) {
+            DailyPrice price = start.get(stockId);
+            if (price == null || price.getTradeDate().isBefore(fresh)) {
+                log.warn("{}: season not started automatically: stock {} has no current price yet", current.getName(), stockId);
+                return false;
+            }
+        }
+        startSeason(leagueId, start);
+        return true;
+    }
+
+    private void startSeason(int leagueId, Map<Integer, DailyPrice> latest) {
         League current = rosters.lock(leagueId);
         LeagueService.requireStatus(current, LeagueStatus.PRESEASON, "The season can start once the draft is over.");
         if (current.getFirstMonth() == null) {
@@ -108,7 +160,6 @@ public class SeasonService {
         events.publishEvent(new MonthClosing(leagueId));
         current.setStatus(LeagueStatus.IN_SEASON);
         current.setCurrentMonth(0);
-        Map<Integer, DailyPrice> latest = latestByStockId();
         for (RosterStock stock : scoredStocks(current, 0)) {
             PriceSnapshot start = snapshots.findByLeagueIdAndStockIdAndMonthIndex(leagueId, stock.stockId(), -1)
                     .orElseGet(() -> new PriceSnapshot(leagueId, stock.stockId(), stock.ticker(), -1, null));

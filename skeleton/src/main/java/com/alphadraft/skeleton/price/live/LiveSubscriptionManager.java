@@ -1,10 +1,10 @@
 package com.alphadraft.skeleton.price.live;
 
-import com.alphadraft.skeleton.league.DraftPick;
-import com.alphadraft.skeleton.league.DraftPickRepository;
 import com.alphadraft.skeleton.league.League;
 import com.alphadraft.skeleton.league.LeagueRepository;
 import com.alphadraft.skeleton.league.LeagueStatus;
+import com.alphadraft.skeleton.league.RosterService;
+import com.alphadraft.skeleton.league.RosterSlot;
 import com.alphadraft.skeleton.price.live.SubscriptionPlanner.Plan;
 import java.time.Clock;
 import java.time.Duration;
@@ -44,7 +44,7 @@ public class LiveSubscriptionManager {
     private final LiveQuoteSource source;
     private final LivePriceService prices;
     private final LeagueRepository leagues;
-    private final DraftPickRepository picks;
+    private final RosterService rosters;
     private final LiveScheduler scheduler;
     private final Clock clock;
     private final int maxSymbols;
@@ -58,12 +58,12 @@ public class LiveSubscriptionManager {
     private List<String> screens = List.of();
 
     public LiveSubscriptionManager(LiveQuoteSource source, LivePriceService prices, LeagueRepository leagues,
-                                   DraftPickRepository picks, LiveScheduler scheduler, Clock clock,
+                                   RosterService rosters, LiveScheduler scheduler, Clock clock,
                                    @Value("${app.live.max-symbols:50}") int maxSymbols) {
         this.source = source;
         this.prices = prices;
         this.leagues = leagues;
-        this.picks = picks;
+        this.rosters = rosters;
         this.scheduler = scheduler;
         this.clock = clock;
         this.maxSymbols = maxSymbols;
@@ -136,7 +136,7 @@ public class LiveSubscriptionManager {
         }
     }
 
-    // Re-reads which stocks are drafted in active leagues: in season first, then preseason, then drafting.
+    // Re-reads which stocks are on a roster in active leagues, trades and pickups included: in season first, then preseason, then drafting.
     public void refreshDrafted() {
         Map<String, Integer> next = new HashMap<>();
         try {
@@ -145,10 +145,8 @@ public class LiveSubscriptionManager {
                 if (tier == null) {
                     continue;
                 }
-                for (DraftPick pick : picks.findByLeagueIdOrderByOverallAsc(league.getId())) {
-                    if (pick.getTicker() != null) {
-                        next.merge(pick.getTicker().toUpperCase(Locale.ROOT), tier, Math::min);
-                    }
+                for (RosterSlot slot : rosters.owned(league.getId())) {
+                    next.merge(slot.getTicker().toUpperCase(Locale.ROOT), tier, Math::min);
                 }
             }
         } catch (RuntimeException e) {
