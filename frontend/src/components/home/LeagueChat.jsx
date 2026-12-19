@@ -111,8 +111,8 @@ function Message({ leagueId, message, now, onDelete }) {
             onClick={asking ? onDelete : () => setAsking(true)}
             onBlur={() => setAsking(false)}
           >
-            {asking ? 'Delete?' : <Icon name="close" size={14} />}
-            <span className="sr-only">{asking ? ' Press again to delete' : `Delete the message from ${message.teamName}`}</span>
+            {asking ? 'Delete?' : <Icon name="close" size={14} />}{' '}
+            <span className="sr-only">{asking ? 'Press again to delete' : `Delete the message from ${message.teamName}`}</span>
           </button>
         )}
       </header>

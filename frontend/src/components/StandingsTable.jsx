@@ -94,7 +94,8 @@ function StandingsTable({ standings, monthLabels, liveById, liveMonth = null, my
                             <span className="standings__best" aria-hidden="true">
                               ★
                             </span>
-                            <span className="sr-only"> best month</span>
+                            {' '}
+                            <span className="sr-only">best month</span>
                           </>
                         )}
                       </Link>
@@ -106,7 +107,7 @@ function StandingsTable({ standings, monthLabels, liveById, liveMonth = null, my
                 <td>
                   {row.teamId !== myTeamId && (
                     <Link className="text-link small standings__compare" to={compareHref(row.teamId)}>
-                      Compare<span className="sr-only"> {row.name} with your team</span>
+                      Compare{' '}<span className="sr-only">{row.name} with your team</span>
                     </Link>
                   )}
                 </td>

@@ -39,7 +39,7 @@ function OnboardingChecklist({ leagueId, steps }) {
               {step.done && <Icon name="check" size={14} />}
             </span>
             {step.done || !step.to ? <span>{step.label}</span> : <Link to={step.to}>{step.label}</Link>}
-            {step.done && <span className="sr-only"> (done)</span>}
+            {step.done && <span className="sr-only">&nbsp;(done)</span>}
           </li>
         ))}
       </ol>

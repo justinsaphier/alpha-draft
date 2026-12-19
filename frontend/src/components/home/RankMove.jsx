@@ -15,7 +15,7 @@ function RankMove({ rank, previousRank }) {
   return (
     <span className={`rank-move ${up ? 'pos' : 'neg'}`}>
       <span aria-hidden="true">{up ? '▲' : '▼'}</span>
-      <span className="sr-only">{up ? 'up' : 'down'} </span>
+      <span className="sr-only">{up ? 'up' : 'down'}&nbsp;</span>
       {Math.abs(places)}
     </span>
   );

@@ -32,7 +32,7 @@ function LeagueLobby({ summary, token, onJoined }) {
               {team.name === summary.commissionerTeamName && <span className="badge">Commissioner</span>}
               {team.ownerId != null && (
                 <Link className="text-link small home-seats__owner" to={paths.user(team.ownerId)}>
-                  Profile<span className="sr-only"> of the owner of {team.name}</span>
+                  Profile{' '}<span className="sr-only">of the owner of {team.name}</span>
                 </Link>
               )}
             </li>

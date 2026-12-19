@@ -75,7 +75,7 @@ function NotificationBell() {
                   <Link className={`bell__item${newIds.has(event.id) ? ' is-new' : ''}`} to={eventLink(event)} onClick={() => close()}>
                     <Icon name={eventIcon(event)} size={16} />
                     <span className="bell__text">
-                      {newIds.has(event.id) && <span className="sr-only">New: </span>}
+                      {newIds.has(event.id) && <span className="sr-only">New:&nbsp;</span>}
                       {event.message}
                       <span className="bell__meta">
                         {event.leagueName} · {timeAgo(event.at, now)}

@@ -56,11 +56,11 @@ function Scoreboard({ board, myTeamId }) {
                   <DivergingBar value={team.monthPoints} values={points} />
                 </span>
                 <span className={`home-score__points ${pointsTone(team.monthPoints)}`}>
-                  <span className="sr-only">This month </span>
+                  <span className="sr-only">This month</span>{' '}
                   {fmtPts(team.monthPoints)}
                 </span>
                 <span className="home-score__season num">
-                  <span className="sr-only">Season </span>
+                  <span className="sr-only">Season</span>{' '}
                   {fmtPts(team.seasonPoints)}
                 </span>
                 <button
