@@ -985,6 +985,19 @@ body.has-sheet {
 }
 
 @media (max-width: 480px) {
+  /* Only the dot: the bell and the league name need the room, and pages with prices show the words. */
+  .app-header__live {
+    padding: 8px;
+  }
+
+  .app-header__live .live-badge__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
   .brand__name {
     display: none;
   }

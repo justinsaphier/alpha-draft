@@ -249,6 +249,8 @@ class LeagueHomeApiTest extends MovesTestBase {
         assertTrue(((List<Integer>) JsonPath.read(mine, "$[*].leagueId")).contains(id));
         assertTrue(((List<?>) JsonPath.read(mine, "$[?(@.mine == true && @.teamId != null)]")).size() > 0);
         assertEquals("[]", send(OUTSIDER, get("/leagues/activity")).getContentAsString());
+        assertTrue(read(ALICE, "/activity?limit=50").contains("\"PICK\""));
+        assertTrue(!mine.contains("\"PICK\""), "a draft's picks would fill the bell");
     }
 
     // Chat

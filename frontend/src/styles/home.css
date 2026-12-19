@@ -599,6 +599,11 @@
   border-bottom: 0;
 }
 
+/* Holds the hidden labels inside the scrolling box, or they widen the whole page on a phone. */
+.table-wrap:has(> .standings) {
+  position: relative;
+}
+
 /* The team stays in view while the months scroll sideways. */
 .standings .standings__team {
   position: sticky;
@@ -718,8 +723,25 @@
   }
 
   .standings .standings__team {
+    min-width: 124px;
     max-width: 150px;
     white-space: normal;
+  }
+
+  .standings .home-score__name {
+    overflow-wrap: break-word;
+  }
+}
+
+@media (max-width: 480px) {
+  /* The season total is in the standings just below; the names need the room. */
+  .home-score__labels,
+  .home-score__row {
+    grid-template-columns: 26px minmax(0, 1fr) 62px 40px;
+  }
+
+  .home-score__season {
+    display: none;
   }
 }
 

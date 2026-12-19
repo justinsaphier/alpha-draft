@@ -3,6 +3,7 @@ package com.alphadraft.skeleton.league;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import org.springframework.data.domain.Limit;
@@ -22,6 +23,8 @@ public class LeagueActivityService {
     // Who asked to join and who was turned down is between them and the commissioner, and so are invites.
     private static final Set<String> MANAGERS_ONLY = Set.of("REQUEST", "REJECT", "INVITE");
     private static final Set<String> NOTHING = Set.of("");
+    // One draft is dozens of picks, which would push everything else out of the bell.
+    private static final Set<String> NOT_IN_BELL = Set.of("PICK");
     private static final Set<String> KNOWN = Set.of("CREATE", "REQUEST", "REJECT", "JOIN", "LEAVE", "REMOVE", "INVITE",
             "SETTINGS", "DRAFT", "PICK", "CALLS", "LOCK", "SEASON", "SCORE", "TROPHY", "OVERRIDE", "TRADE", "VETO", "ADD",
             "DROP", "WAIVER");
@@ -52,23 +55,23 @@ public class LeagueActivityService {
     // Newest first. before is the id of the last event already shown, or null for the first page.
     @Transactional(readOnly = true)
     public Page page(int leagueId, Authentication caller, Long before, int limit) {
-        return page(members.require(leagueId, caller), before, Math.max(1, Math.min(MAX_PAGE, limit)));
+        return page(members.require(leagueId, caller), before, Math.max(1, Math.min(MAX_PAGE, limit)), NOTHING);
     }
 
-    // The latest from every league the caller plays in, newest first.
+    // The latest from every league the caller plays in, newest first, without the draft picks.
     @Transactional(readOnly = true)
     public List<Event> acrossLeagues(Authentication caller) {
         List<Event> out = new ArrayList<>();
         for (Team mine : league.teamsOwnedBy(caller.getName())) {
             if (mine.getStatus() == TeamStatus.ACCEPTED) {
-                out.addAll(page(members.require(mine.getLeagueId(), caller), null, PER_LEAGUE).events());
+                out.addAll(page(members.require(mine.getLeagueId(), caller), null, PER_LEAGUE, NOT_IN_BELL).events());
             }
         }
         return out.stream().sorted(Comparator.comparing(Event::at).thenComparing(Event::id).reversed())
                 .limit(ACROSS_LEAGUES).toList();
     }
 
-    private Page page(LeagueMembers.Member member, Long before, int limit) {
+    private Page page(LeagueMembers.Member member, Long before, int limit, Set<String> leftOut) {
         int leagueId = member.league().getId();
         Instant at = NEWEST;
         long id = Long.MAX_VALUE;
@@ -80,7 +83,9 @@ public class LeagueActivityService {
             at = last.getAt();
             id = last.getId();
         }
-        List<LeagueAudit> rows = audit.feed(leagueId, member.manager() ? NOTHING : MANAGERS_ONLY, at, id, Limit.of(limit + 1));
+        Set<String> hidden = new HashSet<>(leftOut);
+        hidden.addAll(member.manager() ? NOTHING : MANAGERS_ONLY);
+        List<LeagueAudit> rows = audit.feed(leagueId, hidden, at, id, Limit.of(limit + 1));
         List<Team> teams = league.seatedTeams(leagueId);
         List<String> months = CallService.labels(member.league());
         List<Event> events = rows.stream().limit(limit).map(row -> event(member, row, teams, months)).toList();

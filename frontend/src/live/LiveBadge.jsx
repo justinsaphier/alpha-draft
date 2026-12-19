@@ -13,7 +13,7 @@ export default function LiveBadge({ className = '' }) {
   return (
     <span className={`live-badge live-badge--${badge.state} ${className}`.trim()} title={badge.title}>
       <span className="live-badge__dot" aria-hidden="true" />
-      {badge.label}
+      <span className="live-badge__label">{badge.label}</span>
     </span>
   );
 }
