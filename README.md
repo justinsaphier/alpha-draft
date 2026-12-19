@@ -269,6 +269,8 @@ The commissioner does all of this under the league's **Settings**, where every p
 
 - **Trades** swap stocks one for one within the same roster spot, for any number of spots. They are allowed from the end of the draft until the second-to-last month locks; seasons of one or two months have none. An offer lapses after 72 hours, or when the month's calls lock if that is sooner.
 - **Free agents**: a team adds a stock nobody holds by dropping its own from the same spot, once a month by default. A dropped stock is on waivers for 48 hours; of the teams that claim it, the one lowest in the standings gets it.
+- **League home**: the scoreboard re-ranks the teams at live prices while a month is played; a month’s calls are shown to others only once it locks. The activity feed and the league chat are for that league’s players and manager. Chat messages are plain text, up to 500 characters and 10 a minute; players delete their own and the manager can delete any.
+- **Ties** in the standings go to the team with the better best month, then to the one that joined first.
 - **When a move counts**: from the next month whose calls are still open. The live month, finished months and the draft board never change. The new stock takes over the old one's call (long or short, and the 2x).
 - **Bots** answer offers at once by comparing 3-month returns, and take one offer per team a month.
 - **League rules** (managers): a 24-hour review in which a trade can be vetoed (off by default), whether bots trade, and 0 to 3 adds a month.
