@@ -20,7 +20,7 @@ import com.alphadraft.skeleton.config.SecurityConfig;
 import org.springframework.context.annotation.Import;
 
 
-// Loads the real SecurityConfig to show /auth/** is open to anonymous callers.
+// Loads the real SecurityConfig to show /auth/** is open to anonymous callers, except /auth/refresh.
 @WebMvcTest(value = AuthController.class, properties = {
     "app.jwt.secret=test-secret-that-is-at-least-thirty-two-bytes-long",
     "app.jwt.expiration-minutes=60"
@@ -31,11 +31,17 @@ class AuthControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private TokenService tokenService;
+
     @MockitoBean
     private AuthService authService;
 
     @MockitoBean
     private PasswordService passwordService;
+
+    @MockitoBean
+    private PasswordResetRequests resetRequests;
 
     @Test
     void forgotPasswordIsOpenAndAnswersTheSameForAnyEmail() throws Exception {
@@ -43,7 +49,7 @@ class AuthControllerTest {
                         .content("{\"email\":\"nobody@example.com\"}"))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.message").exists());
-        org.mockito.Mockito.verify(passwordService).requestReset("nobody@example.com");
+        org.mockito.Mockito.verify(resetRequests).request("nobody@example.com", "127.0.0.1");
     }
 
     @Test
@@ -58,7 +64,7 @@ class AuthControllerTest {
 
     @Test
     void signUpReturnsCreatedWithTokenAndNoPassword() throws Exception {
-        when(authService.signUp(any())).thenReturn(new AuthResponse("token-value", "player@example.com", Role.PLAYER));
+        when(authService.signUp(any())).thenReturn(new AuthResponse("token-value", "player@example.com", Role.PLAYER, 42L));
 
         mockMvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"player@example.com\",\"password\":\"correct horse\"}"))
@@ -66,6 +72,37 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.token").value("token-value"))
                 .andExpect(jsonPath("$.role").value("PLAYER"))
                 .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("password"))));
+    }
+
+    @Test
+    void refreshNeedsASignedInCallerEvenThoughAuthIsOtherwiseOpen() throws Exception {
+        mockMvc.perform(post("/auth/refresh")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/auth/refresh").header("Authorization", "Bearer not-a-token"))
+                .andExpect(status().isUnauthorized());
+        org.mockito.Mockito.verifyNoInteractions(authService);
+    }
+
+    @Test
+    void refreshAnswersInTheSignInShape() throws Exception {
+        String token = tokenService.issue(new com.alphadraft.skeleton.model.User("player@example.com", "hash", Role.PLAYER));
+        when(authService.refresh(token)).thenReturn(new AuthResponse("fresh-token", "player@example.com", Role.PLAYER, 42L));
+
+        mockMvc.perform(post("/auth/refresh").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").value("fresh-token"))
+                .andExpect(jsonPath("$.email").value("player@example.com"))
+                .andExpect(jsonPath("$.role").value("PLAYER"))
+                .andExpect(jsonPath("$.userId").value(42));
+    }
+
+    @Test
+    void aStaleSessionIsA401WithAMessage() throws Exception {
+        String token = tokenService.issue(new com.alphadraft.skeleton.model.User("player@example.com", "hash", Role.PLAYER));
+        when(authService.refresh(token)).thenThrow(new SessionExpiredException());
+
+        mockMvc.perform(post("/auth/refresh").header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Your session has ended. Sign in again."));
     }
 
     @Test

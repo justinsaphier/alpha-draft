@@ -1,0 +1,757 @@
+/* The league home and the standings page. Tokens only, so both themes work. */
+
+.home {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.home .button {
+  min-height: 40px;
+}
+
+.home h1,
+.home strong,
+.home p {
+  overflow-wrap: anywhere;
+}
+
+.home-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.home-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+}
+
+.home-close {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.home-close:hover {
+  background: var(--surface-3);
+  color: var(--text-h);
+}
+
+/* Hero ----------------------------------------------------------------------------------------- */
+
+.home-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  padding-left: 16px;
+  border-left: 4px solid var(--team, var(--accent));
+}
+
+.home-hero__who {
+  min-width: 0;
+}
+
+.home-hero h1 {
+  margin: 4px 0;
+}
+
+.home-hero h1 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.home-hero h1 a:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 4px;
+}
+
+.home-hero__stats {
+  display: grid;
+  flex: 1 1 440px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  max-width: 620px;
+  margin: 0;
+}
+
+.home-hero__stats dd {
+  margin: 0;
+}
+
+.home-hero__note {
+  font-size: 0.76rem;
+}
+
+.home-hero__live {
+  border-color: var(--border-strong);
+}
+
+/* Action stack and the recap card --------------------------------------------------------------- */
+
+.home-actions h2 {
+  margin-bottom: 8px;
+}
+
+.home-actions__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-action,
+.home-recap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.home-action.is-urgent {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.home-recap {
+  padding-right: 6px;
+}
+
+.home-action__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.home-action__text strong {
+  color: var(--text-h);
+}
+
+.home-action.is-done strong {
+  font-weight: 500;
+}
+
+/* Getting started ------------------------------------------------------------------------------- */
+
+.home-checklist .panel__head .muted {
+  margin: 0 0 0 auto;
+}
+
+.home-checklist__steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-checklist__steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+}
+
+.home-checklist__steps a {
+  color: var(--text-h);
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+
+.home-checklist__steps .is-done {
+  color: var(--muted);
+}
+
+.home-checklist__steps .is-next {
+  font-weight: 600;
+}
+
+.home-checklist__tick {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+}
+
+.is-done .home-checklist__tick {
+  border-color: transparent;
+  background: var(--positive-soft);
+  color: var(--positive);
+}
+
+.is-next .home-checklist__tick {
+  border-color: var(--accent);
+}
+
+/* Before the draft ------------------------------------------------------------------------------ */
+
+.home-lobby,
+.home-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.home-lobby__side,
+.home-columns__main,
+.home-columns__side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.home-seats {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-seats li {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  border-bottom: 1px solid var(--border);
+}
+
+.home-seats li:last-child {
+  border-bottom: 0;
+}
+
+.home-seats__owner {
+  margin-left: auto;
+  padding-left: 12px;
+  white-space: nowrap;
+}
+
+.home-seats__open {
+  color: var(--muted);
+}
+
+.home-how {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.home-how strong {
+  color: var(--text-h);
+}
+
+/* Scoreboard ------------------------------------------------------------------------------------ */
+
+.home-score,
+.home-table {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-score__labels,
+.home-score__row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 110px 72px 72px 40px;
+  align-items: center;
+  gap: 10px;
+}
+
+.home-score__labels {
+  margin-bottom: -10px;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.home-score__labels span:first-child {
+  grid-column: 2;
+}
+
+.home-score__labels span:nth-child(2) {
+  grid-column: 4;
+  text-align: right;
+}
+
+.home-score__labels span:last-child {
+  text-align: right;
+}
+
+.home-score__team {
+  padding: 0 0 0 8px;
+  margin: 0 -8px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.home-score__team:last-child {
+  border-bottom: 0;
+}
+
+.home-score__team.is-mine,
+.home-table .is-mine {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.home-score__row {
+  min-height: 52px;
+}
+
+.home-score__who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.home-score__name {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  color: var(--text-h);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.home-score__name:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 3px;
+}
+
+.home-score__note {
+  display: flex;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.home-score__note strong {
+  color: var(--accent);
+}
+
+.home-score__points {
+  font-family: var(--mono);
+  font-size: 1.05rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.home-score__toggle {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.home-score__toggle:hover {
+  color: var(--text-h);
+}
+
+.home-score__toggle .icon {
+  transition: transform 0.15s;
+}
+
+.home-score__toggle[aria-expanded='true'] .icon {
+  transform: rotate(180deg);
+}
+
+.home-score__calls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 0 8px 14px 0;
+}
+
+.home-score__calls .table-wrap {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+/* Roster before the season ----------------------------------------------------------------------- */
+
+.home-roster {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-roster li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--border);
+}
+
+.home-roster li:last-child {
+  border-bottom: 0;
+}
+
+.home-roster__stock {
+  min-width: 0;
+}
+
+/* Standings snapshot ------------------------------------------------------------------------------ */
+
+.home-table li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: 0 -8px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.home-table li:last-child {
+  border-bottom: 0;
+}
+
+.home-table li.is-apart {
+  border-top: 2px dashed var(--border-strong);
+}
+
+.home-table .num {
+  margin-left: auto;
+}
+
+.rank-move {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 26px;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+}
+
+/* Activity ---------------------------------------------------------------------------------------- */
+
+.home-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-feed li {
+  display: flex;
+  gap: 12px;
+}
+
+.home-feed__icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  color: var(--muted);
+}
+
+.home-feed__text {
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.home-feed a:not(.home-feed__icon) {
+  color: var(--text-h);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.home-feed a:not(.home-feed__icon):hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.home-feed__when {
+  font-size: 0.76rem;
+}
+
+/* Chat -------------------------------------------------------------------------------------------- */
+
+.home-chat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 380px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.home-chat__earlier {
+  align-self: center;
+  min-height: 32px;
+}
+
+.home-chat__message {
+  padding-left: 10px;
+  border-left: 2px solid var(--border);
+}
+
+.home-chat__message.is-mine {
+  border-left-color: var(--accent);
+}
+
+.home-chat__message header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.84rem;
+}
+
+.home-chat__message time {
+  flex-shrink: 0;
+  font-size: 0.74rem;
+}
+
+.home-chat__body {
+  color: var(--text);
+  font-size: 0.9rem;
+  white-space: pre-wrap;
+}
+
+.home-chat__delete {
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  min-height: 28px;
+  margin-left: auto;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+
+.home-chat__delete:hover,
+.home-chat__delete.is-asking {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.home-chat__form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.home-chat__left,
+.home-chat__error {
+  grid-column: 1 / -1;
+}
+
+/* Standings table ---------------------------------------------------------------------------------- */
+
+.standings tbody th {
+  position: static;
+  font-size: 0.88rem;
+  letter-spacing: 0;
+  text-transform: none;
+  border-bottom-color: var(--border);
+}
+
+.standings tbody tr:last-child th {
+  border-bottom: 0;
+}
+
+/* Holds the hidden labels inside the scrolling box, or they widen the whole page on a phone. */
+.table-wrap:has(> .standings) {
+  position: relative;
+}
+
+/* The team stays in view while the months scroll sideways. */
+.standings .standings__team {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+
+.standings tr.is-mine td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.standings__rank .rank-move {
+  margin-left: 6px;
+}
+
+.standings__live {
+  margin-left: 6px;
+  color: var(--positive);
+}
+
+.standings__cell a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.standings__cell a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.standings__best {
+  margin-left: 4px;
+  color: var(--gold);
+  font-size: 0.7em;
+  vertical-align: 2px;
+}
+
+.standings td[class*='tint-'] {
+  color: var(--text-h);
+}
+
+.tint-up-1 { background: color-mix(in srgb, var(--positive) 7%, transparent); }
+.tint-up-2 { background: color-mix(in srgb, var(--positive) 15%, transparent); }
+.tint-up-3 { background: color-mix(in srgb, var(--positive) 24%, transparent); }
+.tint-up-4 { background: color-mix(in srgb, var(--positive) 34%, transparent); }
+.tint-down-1 { background: color-mix(in srgb, var(--danger) 7%, transparent); }
+.tint-down-2 { background: color-mix(in srgb, var(--danger) 15%, transparent); }
+.tint-down-3 { background: color-mix(in srgb, var(--danger) 24%, transparent); }
+.tint-down-4 { background: color-mix(in srgb, var(--danger) 34%, transparent); }
+
+/* Smaller screens ----------------------------------------------------------------------------------- */
+
+@media (max-width: 960px) {
+  .home-lobby,
+  .home-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-columns__main,
+  .home-columns__side {
+    display: contents;
+  }
+
+  /* One column: the chart goes last, below the news and the chat. */
+  .home-race {
+    order: 1;
+  }
+}
+
+@media (max-width: 720px) {
+  .home .button,
+  .home-checklist__steps li {
+    min-height: 44px;
+  }
+
+  .home-close,
+  .home-chat__delete {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .home-hero__stats {
+    flex-basis: 100%;
+    gap: 8px;
+  }
+
+  .home-hero__stats .stat {
+    padding: 10px;
+  }
+
+  .home-hero__stats .stat__value {
+    font-size: 1.1rem;
+  }
+
+  .home-hero__stats .stat__hint {
+    margin-left: 4px;
+  }
+
+  .home-score__labels,
+  .home-score__row {
+    grid-template-columns: 26px minmax(0, 1fr) 62px 62px 40px;
+    gap: 6px;
+  }
+
+  .home-score__labels span:nth-child(2) {
+    grid-column: 3;
+  }
+
+  .home-score__bar,
+  .standings__bar {
+    display: none;
+  }
+
+  .home-score__points {
+    font-size: 0.95rem;
+  }
+
+  .standings .standings__team {
+    min-width: 124px;
+    max-width: 150px;
+    white-space: normal;
+  }
+
+  .standings .home-score__name {
+    overflow-wrap: break-word;
+  }
+}
+
+@media (max-width: 480px) {
+  /* The season total is in the standings just below; the names need the room. */
+  .home-score__labels,
+  .home-score__row {
+    grid-template-columns: 26px minmax(0, 1fr) 62px 40px;
+  }
+
+  .home-score__season {
+    display: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .home-action,
+  .home-recap {
+    flex-wrap: wrap;
+  }
+
+  .home-action__text {
+    flex-basis: 200px;
+  }
+}

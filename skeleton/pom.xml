@@ -113,4 +113,26 @@
 		</plugins>
 	</build>
 
+	<profiles>
+		<!-- Local development on an H2 file database: ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+		     turns this on by itself (or add -Pdev). H2 is only on the classpath for that run and for tests,
+		     so the production jar is unchanged and still fails fast without SUPABASE_DB_URL. -->
+		<profile>
+			<id>dev</id>
+			<activation>
+				<property>
+					<name>spring-boot.run.profiles</name>
+					<value>dev</value>
+				</property>
+			</activation>
+			<dependencies>
+				<dependency>
+					<groupId>com.h2database</groupId>
+					<artifactId>h2</artifactId>
+					<scope>runtime</scope>
+				</dependency>
+			</dependencies>
+		</profile>
+	</profiles>
+
 </project>

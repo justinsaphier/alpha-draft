@@ -2,7 +2,19 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover lets the phone tab bar sit above the home indicator (safe-area insets). -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- The phone browser bar matches the header; useTheme.js updates it when the theme changes. -->
+    <meta name="theme-color" content="#0f2018" />
+    <meta name="description" content="Alpha Draft: the fantasy league for people who pick stocks. Draft S&amp;P 500 stocks, call them long or short every month, and climb the standings." />
+    <!-- Lets phones and computers install the site as an app, with its own icon and window. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Alpha Draft" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <title>Alpha Draft</title>
   </head>
   <body>

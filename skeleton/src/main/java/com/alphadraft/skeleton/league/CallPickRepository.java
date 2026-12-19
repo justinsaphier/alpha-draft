@@ -8,5 +8,8 @@ public interface CallPickRepository extends JpaRepository<CallPick, Long> {
 
     List<CallPick> findByTeamIdAndMonthIndex(long teamId, int monthIndex);
 
+    // Every call of several teams at once, for the standings.
+    List<CallPick> findByTeamIdInOrderByTickerAsc(Collection<Long> teamIds);
+
     void deleteByTeamIdIn(Collection<Long> teamIds);
 }

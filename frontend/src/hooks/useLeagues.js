@@ -1,25 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { listLeagues } from '../services/leagueService.js';
-
-const STORAGE_KEY = 'alphaDraft.leagueId';
-
-function readStoredId() {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    return raw == null ? null : Number(raw);
-  } catch {
-    return null;
-  }
-}
-
-function storeId(id) {
-  try {
-    if (id == null) window.localStorage.removeItem(STORAGE_KEY);
-    else window.localStorage.setItem(STORAGE_KEY, String(id));
-  } catch {
-    // Storage unavailable: the choice lasts until reload.
-  }
-}
 
 // The league the remembered choice points at if it still exists, otherwise one you play in,
 // otherwise the first league.
@@ -29,49 +9,62 @@ export function pickLeague(leagues, wanted) {
   return mine ? mine.id : leagues[0]?.id ?? null;
 }
 
-// Every league and the one the player is looking at. The choice is remembered between visits.
-function useLeagues(token, onUnauthorized) {
-  const [leagues, setLeagues] = useState([]);
-  const [leagueId, setLeagueId] = useState(readStoredId);
-  const [isLoading, setIsLoading] = useState(true);
-  const wantedRef = useRef(leagueId);
+// Every league, with where the signed-in player stands in each ([] when signed out). The list is
+// tagged with the player it was loaded for (owner, e.g. their email; the token by default), so one
+// player never sees the previous player's list, while a refreshed token for the same player
+// reloads it quietly in the background. A 401 needs no handling here: api.js signs the player out
+// for every request.
+function useLeagues(token, owner = token) {
+  const [loaded, setLoaded] = useState({ owner: null, leagues: [], error: null });
 
-  const onUnauthorizedRef = useRef(onUnauthorized);
   useEffect(() => {
-    onUnauthorizedRef.current = onUnauthorized;
-  });
+    if (!token) return undefined;
+    let cancelled = false;
+    listLeagues(token).then(
+      (next) => {
+        if (!cancelled) setLoaded({ owner, leagues: next ?? [], error: null });
+      },
+      (err) => {
+        if (!cancelled) {
+          // A failed reload for the same player keeps the list already on screen.
+          setLoaded((current) => ({
+            owner,
+            leagues: current.owner === owner ? current.leagues : [],
+            error: err?.message ?? 'Could not load the leagues.',
+          }));
+        }
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [token, owner]);
 
-  // preferId: a league to switch to once the list is loaded (for example one just created).
-  const reload = useCallback(
-    async (preferId) => {
-      if (!token) return;
-      try {
-        const next = (await listLeagues(token)) ?? [];
-        setLeagues(next);
-        const chosen = pickLeague(next, preferId ?? wantedRef.current);
-        wantedRef.current = chosen;
-        setLeagueId(chosen);
-        storeId(chosen);
-      } catch (err) {
-        if (err?.status === 401) onUnauthorizedRef.current?.();
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    [token],
+  // Loads the list again after a change (a league joined, created or deleted). Resolves to the new
+  // list, or null when the reload failed (the old list stays on screen).
+  const reload = useCallback(async () => {
+    if (!token) return [];
+    try {
+      const next = (await listLeagues(token)) ?? [];
+      setLoaded({ owner, leagues: next, error: null });
+      return next;
+    } catch (err) {
+      setLoaded((current) => ({
+        owner,
+        leagues: current.owner === owner ? current.leagues : [],
+        error: err?.message ?? 'Could not load the leagues.',
+      }));
+      return null;
+    }
+  }, [token, owner]);
+
+  const isCurrent = Boolean(token) && loaded.owner === owner;
+  const leagues = isCurrent ? loaded.leagues : null;
+  const error = isCurrent ? loaded.error : null;
+  return useMemo(
+    () => ({ leagues: leagues ?? [], error, isLoading: Boolean(token) && leagues === null, reload }),
+    [leagues, error, token, reload],
   );
-
-  useEffect(() => {
-    reload();
-  }, [reload]);
-
-  const chooseLeague = useCallback((id) => {
-    wantedRef.current = id;
-    setLeagueId(id);
-    storeId(id);
-  }, []);
-
-  return { leagues, leagueId, isLoading, chooseLeague, reload };
 }
 
 export default useLeagues;

@@ -1,0 +1,151 @@
+/* Live prices (src/live). Colours come from the theme tokens in index.css, so light and dark
+   themes both work. Movement is never the only signal: prices also carry arrows and signs. */
+
+.live-price {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.45em;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.live-price--empty {
+  color: var(--muted);
+}
+
+.live-price__value {
+  margin: 0 -0.2em;
+  padding: 0 0.2em;
+  border-radius: var(--radius-sm);
+}
+
+.live-price__value--up {
+  animation: live-flash-up 0.8s ease-out;
+}
+
+.live-price__value--down {
+  animation: live-flash-down 0.8s ease-out;
+}
+
+@keyframes live-flash-up {
+  from {
+    background-color: var(--positive-soft);
+    color: var(--positive);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+@keyframes live-flash-down {
+  from {
+    background-color: var(--danger-soft);
+    color: var(--danger);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+.live-price__change {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.25em;
+  font-size: 0.9em;
+}
+
+.live-price__change--up {
+  color: var(--positive);
+}
+
+.live-price__change--down {
+  color: var(--danger);
+}
+
+.live-price__change--flat {
+  color: var(--muted);
+}
+
+.live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.25em 0.6em;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.live-badge__dot {
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.live-badge--live {
+  border-color: var(--positive);
+  background: var(--positive-soft);
+  color: var(--positive);
+}
+
+.live-badge--simulated {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.live-badge--live .live-badge__dot,
+.live-badge--simulated .live-badge__dot {
+  animation: live-pulse 1.6s ease-in-out infinite;
+}
+
+.live-badge--delayed {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+@keyframes live-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.live-ticker {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5em;
+  padding: 0.2em 0.6em;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 0.85rem;
+}
+
+.live-ticker__symbol {
+  color: var(--text-h);
+  font-family: var(--mono);
+  font-weight: 500;
+}
+
+/* index.css already stops animations for reduced motion; this keeps the live ones off even if
+   that rule changes. */
+@media (prefers-reduced-motion: reduce) {
+  .live-price__value--up,
+  .live-price__value--down,
+  .live-badge__dot {
+    animation: none;
+  }
+}

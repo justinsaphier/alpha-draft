@@ -1,0 +1,730 @@
+/* My calls, team pages and compare. Tokens only, so both themes work. */
+
+.team-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.team-page__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 14px;
+}
+
+.team-page__title .muted {
+  margin-top: 4px;
+}
+
+.calls__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.calls .button,
+.team-page .button,
+.compare .button,
+.compare select {
+  min-height: 44px;
+}
+
+/* Month strip ---------------------------------------------------------------------------------- */
+
+.month-strip {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px;
+  scrollbar-width: none;
+}
+
+.month-strip__month {
+  display: flex;
+  flex: 1 0 84px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  max-width: 150px;
+  min-height: 52px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.month-strip__month:hover {
+  background: var(--surface-2);
+}
+
+.month-strip__month[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.month-strip__label {
+  color: var(--text-h);
+  font-size: 0.86rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.month-strip__note {
+  font-family: var(--mono);
+  font-size: 0.74rem;
+}
+
+.month-strip__note.is-pos,
+.month-strip__note.is-live {
+  color: var(--positive);
+}
+
+.month-strip__note.is-neg {
+  color: var(--danger);
+}
+
+.month-strip__note.is-open {
+  color: var(--accent);
+}
+
+/* Where a month's calls stand ------------------------------------------------------------------ */
+
+.call-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 18px;
+  padding: 12px 14px;
+  border-left: 3px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.call-status--open {
+  border-left-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.call-status--good {
+  border-left-color: var(--positive);
+  background: var(--positive-soft);
+}
+
+.call-status--bad {
+  border-left-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.call-status__text {
+  flex: 1 1 260px;
+  min-width: 0;
+  font-size: 0.9rem;
+}
+
+.panel .call-status__title {
+  margin-bottom: 2px;
+  font-size: 1rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.call-status__points {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.lock-countdown {
+  color: var(--text-h);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.lock-countdown.is-soon {
+  color: var(--danger);
+}
+
+/* Setting the calls ---------------------------------------------------------------------------- */
+
+.call-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.call-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  padding: 14px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.call-row.is-levered {
+  background: var(--accent-soft);
+}
+
+.call-row__stock {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.call-row__name {
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.call-row__name .ticker-link {
+  margin-right: 4px;
+  font-size: 1rem;
+}
+
+.call-row__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin-top: 3px;
+  font-size: 0.88rem;
+}
+
+.call-row__new {
+  margin-top: 4px;
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.call-controls {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.call-toggle {
+  display: inline-flex;
+  flex: 1;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+
+.call-toggle__option {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 92px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 0.12s, color 0.12s;
+}
+
+.call-toggle__option + .call-toggle__option {
+  border-left: 1px solid var(--border-strong);
+}
+
+.call-toggle__option:hover {
+  color: var(--text-h);
+}
+
+.call-toggle__option--long[aria-pressed='true'] {
+  background: var(--positive-soft);
+  box-shadow: inset 0 -3px 0 var(--positive);
+  color: var(--positive);
+}
+
+.call-toggle__option--short[aria-pressed='true'] {
+  background: var(--danger-soft);
+  box-shadow: inset 0 -3px 0 var(--danger);
+  color: var(--danger);
+}
+
+/* The group clips a ring drawn outside the button. */
+.call-toggle__option:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.call-star {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+}
+
+/* The radio lies over the star, invisible, so it keeps its focus and its touch target. */
+.call-star input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.call-star__face {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 64px;
+  min-height: 44px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-weight: 650;
+}
+
+.call-star input:checked + .call-star__face {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.call-star input:focus-visible + .call-star__face {
+  box-shadow: var(--focus);
+}
+
+.call-bar {
+  position: sticky;
+  z-index: 5;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 0 -20px -20px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.call-bar__summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  color: var(--text-h);
+  font-size: 0.88rem;
+}
+
+.call-bar__buttons {
+  display: flex;
+  gap: 8px;
+}
+
+/* How calls did, and rosters ------------------------------------------------------------------- */
+
+.call-results__name {
+  display: block;
+  overflow: hidden;
+  max-width: 240px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+}
+
+.call-results tfoot th,
+.call-results tfoot td,
+.versus-months tfoot th,
+.versus-months tfoot td {
+  position: static;
+  border-top: 1px solid var(--border-strong);
+  border-bottom: 0;
+  font-weight: 650;
+}
+
+.call-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.call-pill__twice {
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.team-roster__how {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+/* Team header ---------------------------------------------------------------------------------- */
+
+.team-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-top: 4px solid var(--team, var(--accent));
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.team-head__who {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.team-head h1 {
+  margin: 4px 0 2px;
+  overflow-wrap: anywhere;
+}
+
+.team-head__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.team-head__stats {
+  display: grid;
+  flex: 1 1 280px;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 8px;
+  max-width: 520px;
+  margin: 0;
+}
+
+.team-head__stats .stat {
+  padding: 12px;
+  background: var(--surface-2);
+}
+
+.team-head__stats dd {
+  margin: 0;
+}
+
+.team-moves,
+.month-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.team-moves li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+}
+
+.team-moves .badge {
+  margin-left: 0;
+}
+
+.month-bars li {
+  display: grid;
+  grid-template-columns: minmax(96px, 150px) minmax(0, 1fr) 62px;
+  align-items: center;
+  gap: 12px;
+}
+
+.month-bars .mono {
+  text-align: right;
+}
+
+/* What if? ------------------------------------------------------------------------------------- */
+
+.what-if__lead strong {
+  color: var(--text-h);
+}
+
+.what-if__bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.what-if__bars > div {
+  display: grid;
+  grid-template-columns: 124px 58px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.what-if__bars dd {
+  margin: 0;
+  text-align: right;
+}
+
+.simulator {
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.simulator__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.simulator__row {
+  display: grid;
+  grid-template-columns: minmax(84px, 1fr) auto 62px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.simulator__stock {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+
+.simulator__points {
+  text-align: right;
+}
+
+.simulator__total {
+  padding: 12px 0 4px;
+  font-size: 1rem;
+}
+
+/* Compare -------------------------------------------------------------------------------------- */
+
+.versus__pickers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px minmax(0, 1fr);
+  align-items: end;
+  gap: 8px;
+}
+
+.versus__pickers select {
+  width: 100%;
+}
+
+.versus__swap {
+  padding: 0;
+  font-size: 1.1rem;
+}
+
+.panel.versus {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.versus__team {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  padding-left: 12px;
+  border-left: 4px solid var(--team);
+}
+
+.versus__team--right {
+  align-items: flex-end;
+  padding-right: 12px;
+  padding-left: 0;
+  border-right: 4px solid var(--team);
+  border-left: 0;
+  text-align: right;
+}
+
+.versus__name {
+  max-width: 100%;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.versus__score {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.versus__tally {
+  color: var(--text-h);
+  font-size: 1.3rem;
+  white-space: nowrap;
+}
+
+.versus__sentence {
+  grid-column: 1 / -1;
+  text-align: center;
+}
+
+.versus-spots {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.versus-spots li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.versus-spots li:last-child {
+  border-bottom: 0;
+}
+
+.versus-spots__label {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.74rem;
+  text-align: center;
+}
+
+.versus-spots__side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.versus-spots__side--right {
+  flex-direction: row-reverse;
+}
+
+.versus-months th,
+.versus-months td {
+  width: 33%;
+}
+
+.versus-months thead .dot {
+  margin: 0;
+}
+
+.versus-months tbody th,
+.versus-months tfoot th {
+  position: static;
+  color: var(--text);
+  font-size: 0.86rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.versus-months .is-winner {
+  background: var(--accent-soft);
+  font-weight: 700;
+}
+
+/* Phones --------------------------------------------------------------------------------------- */
+
+@media (max-width: 720px) {
+  .month-strip__month {
+    flex-basis: 78px;
+  }
+
+  .call-row {
+    padding: 12px 0;
+  }
+
+  .call-row.is-levered {
+    margin: 0 -20px;
+    padding: 12px 20px;
+  }
+
+  .call-row__stock,
+  .call-row > .call-controls {
+    flex: 1 1 100%;
+  }
+
+  /* Within reach of a thumb, above the tab bar. */
+  .call-bar {
+    bottom: calc(59px + env(safe-area-inset-bottom));
+  }
+
+  .call-bar__buttons {
+    flex: 1 1 100%;
+  }
+
+  .call-bar__buttons .button {
+    flex: 1;
+    padding: 8px;
+  }
+
+  .call-results th,
+  .call-results td,
+  .team-roster th,
+  .team-roster td {
+    padding: 10px 4px;
+  }
+
+  /* Everything that matters fits 360px without scrolling sideways. */
+  .call-results .call-pill {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+
+  .team-roster .live-price {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0 6px;
+  }
+
+  .call-results th:first-child,
+  .call-results td:first-child,
+  .team-roster th:first-child,
+  .team-roster td:first-child {
+    padding-left: 0;
+  }
+
+  .call-results__price,
+  .call-results__bar,
+  .team-roster__spot {
+    display: none;
+  }
+
+  .call-results__name {
+    max-width: 84px;
+  }
+
+  .team-roster__how {
+    white-space: normal;
+  }
+
+  .simulator__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 10px;
+  }
+
+  .simulator__row .call-controls {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}

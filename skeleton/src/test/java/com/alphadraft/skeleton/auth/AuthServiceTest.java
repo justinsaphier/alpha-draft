@@ -75,6 +75,18 @@ class AuthServiceTest {
     }
 
     @Test
+    void signUpKeepsAnOptionalNameAndRefusesALongOne() {
+        service.signUp(new AuthRequest("named@example.com", "correct horse", "  Sam Lee "));
+        org.mockito.ArgumentCaptor<User> saved = org.mockito.ArgumentCaptor.forClass(User.class);
+        verify(users).save(saved.capture());
+        assertEquals("Sam Lee", saved.getValue().getDisplayName());
+
+        InvalidSignUpException e = assertThrows(InvalidSignUpException.class,
+                () -> service.signUp(new AuthRequest("long@example.com", "correct horse", "x".repeat(41))));
+        assertTrue(e.getErrors().containsKey("displayName"));
+    }
+
+    @Test
     void signInSucceedsWithTheCorrectPassword() {
         User stored = new User("player@example.com", encoder.encode("correct horse"), Role.ADMIN);
         when(users.findByEmail("player@example.com")).thenReturn(Optional.of(stored));
@@ -101,5 +113,61 @@ class AuthServiceTest {
 
         assertThrows(InvalidCredentialsException.class,
                 () -> service.signIn(new AuthRequest("nobody@example.com", "anything")));
+    }
+
+    @Test
+    void signInReturnsTheUserId() {
+        User stored = new User("player@example.com", encoder.encode("correct horse"), Role.PLAYER);
+        org.springframework.test.util.ReflectionTestUtils.setField(stored, "id", 42L);
+        when(users.findByEmail("player@example.com")).thenReturn(Optional.of(stored));
+
+        assertEquals(42L, service.signIn(new AuthRequest("player@example.com", "correct horse")).userId());
+    }
+
+    @Test
+    void refreshIssuesAFreshTokenWithTheRoleAsItIsNow() {
+        User stored = new User("player@example.com", "hash", Role.PLAYER);
+        org.springframework.test.util.ReflectionTestUtils.setField(stored, "id", 7L);
+        when(users.findByEmail("player@example.com")).thenReturn(Optional.of(stored));
+        String oldToken = tokens.issue(stored);
+        stored.promoteToAdmin();
+
+        AuthResponse refreshed = service.refresh(oldToken);
+
+        assertEquals("player@example.com", refreshed.email());
+        assertEquals(Role.ADMIN, refreshed.role());
+        assertEquals(7L, refreshed.userId());
+        assertEquals("ADMIN", tokens.parse(refreshed.token()).get("role", String.class));
+    }
+
+    @Test
+    void refreshRefusesATokenIssuedBeforeThePasswordChanged() {
+        User stored = new User("player@example.com", "hash", Role.PLAYER);
+        when(users.findByEmail("player@example.com")).thenReturn(Optional.of(stored));
+        String oldToken = tokens.issue(stored);
+
+        stored.changePasswordHash("new hash", java.time.Instant.now());
+
+        assertThrows(SessionExpiredException.class, () -> service.refresh(oldToken));
+        // A token issued after the change refreshes normally.
+        assertEquals("player@example.com", service.refresh(tokens.issue(stored)).email());
+    }
+
+    @Test
+    void refreshRefusesAnAccountThatNoLongerExists() {
+        String token = tokens.issue(new User("gone@example.com", "hash", Role.PLAYER));
+        when(users.findByEmail("gone@example.com")).thenReturn(Optional.empty());
+
+        assertThrows(SessionExpiredException.class, () -> service.refresh(token));
+    }
+
+    @Test
+    void refreshRefusesMissingTamperedAndExpiredTokens() {
+        String expired = new TokenService(SECRET, -1).issue(new User("player@example.com", "hash", Role.PLAYER));
+
+        assertThrows(SessionExpiredException.class, () -> service.refresh(null));
+        assertThrows(SessionExpiredException.class, () -> service.refresh("not-a-token"));
+        assertThrows(SessionExpiredException.class, () -> service.refresh(expired));
+        verify(users, never()).findByEmail(any());
     }
 }

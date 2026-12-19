@@ -1,0 +1,1039 @@
+/* The app shell: header, league switcher, account menu, league tabs, phone tab bar and "More"
+   sheet, server banner, holdings tape and the page frame. Tokens only, so both themes work. */
+
+.app {
+  min-height: 100svh;
+}
+
+.app-main {
+  display: block;
+  outline: none;
+}
+
+/* Programmatic focus on a new page's heading (for screen readers) needs no visible ring. */
+.app-main h1[tabindex='-1']:focus,
+.app-main h2[tabindex='-1']:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.page {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: clamp(18px, 3vw, 28px) clamp(16px, 4vw, 40px) 72px;
+}
+
+.narrow {
+  max-width: 460px;
+  margin: 0 auto;
+}
+
+.skip-link {
+  position: fixed;
+  z-index: 70;
+  top: 8px;
+  left: 8px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-160%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+/* Header --------------------------------------------------------------------------------------- */
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--header-bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.app-header__bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 6px clamp(12px, 4vw, 40px);
+}
+
+.app-header__brand {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+}
+
+.app-header__end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.app-header__signin {
+  text-decoration: none;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-h);
+}
+
+.brand__mark {
+  flex-shrink: 0;
+  display: block;
+}
+
+.brand__tile {
+  fill: var(--accent);
+}
+
+.brand__glyph {
+  fill: none;
+  stroke: var(--accent-text);
+  stroke-width: 2.4;
+  stroke-linecap: butt;
+  stroke-linejoin: miter;
+}
+
+.brand__name {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45em;
+  font-size: 0.84rem;
+  letter-spacing: 0.16em;
+  line-height: 1;
+}
+
+.brand__alpha {
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.brand__draft {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.icon {
+  flex-shrink: 0;
+  display: block;
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background-color 0.15s;
+}
+
+.icon-button:hover {
+  color: var(--text-h);
+  border-color: var(--border-strong);
+}
+
+/* Market status -------------------------------------------------------------------------------- */
+
+.market-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-left: 1px solid var(--border);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  white-space: nowrap;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.market-status__exchange {
+  color: var(--text-h);
+  font-weight: 500;
+}
+
+.market-status__dot {
+  width: 6px;
+  height: 6px;
+  background: var(--muted);
+}
+
+.market-status--open .market-status__dot {
+  background: var(--positive);
+}
+
+.market-status--open .market-status__label {
+  color: var(--positive);
+}
+
+.market-status--pre .market-status__dot,
+.market-status--after .market-status__dot {
+  background: var(--accent);
+}
+
+.market-status__time {
+  color: var(--muted);
+}
+
+/* Popovers (league switcher, account menu) ----------------------------------------------------- */
+
+.switcher,
+.account-menu {
+  position: relative;
+  min-width: 0;
+}
+
+.popover {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: 0;
+  width: max-content;
+  min-width: 260px;
+  max-width: min(360px, calc(100vw - 24px));
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+  padding: 6px 0;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  animation: popover-in 0.12s ease-out;
+}
+
+@keyframes popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.popover__heading {
+  padding: 8px 14px 6px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.popover__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.popover__empty {
+  padding: 6px 14px 12px;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.popover__footer {
+  display: flex;
+  flex-direction: column;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.popover__action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--text-h);
+  font-size: 0.88rem;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.popover__action .icon {
+  color: var(--muted);
+}
+
+.popover__action:hover,
+.popover__action:focus-visible {
+  background: var(--surface-2);
+}
+
+/* League switcher ------------------------------------------------------------------------------ */
+
+.switcher {
+  flex: 0 1 auto;
+  max-width: 320px;
+}
+
+.switcher__button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 10px 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-h);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.switcher__button:hover,
+.switcher__button[aria-expanded='true'] {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+.switcher__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.switcher__kicker {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.switcher__name {
+  overflow: hidden;
+  font-weight: 600;
+  font-size: 0.9rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.switcher__chevron {
+  margin-left: auto;
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+
+.switcher__button[aria-expanded='true'] .switcher__chevron {
+  transform: rotate(180deg);
+}
+
+.switcher__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 7px 14px;
+  border-left: 2px solid transparent;
+  color: var(--text-h);
+  text-decoration: none;
+}
+
+.switcher__item:hover,
+.switcher__item:focus-visible {
+  background: var(--surface-2);
+}
+
+.switcher__item.is-current {
+  border-left-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.switcher__item-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.switcher__item-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.switcher__item-meta {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.switcher__check {
+  margin-left: auto;
+  color: var(--accent);
+}
+
+/* Account menu --------------------------------------------------------------------------------- */
+
+.account-menu__button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-h);
+  cursor: pointer;
+}
+
+.account-menu__button:hover,
+.account-menu__button[aria-expanded='true'] {
+  border-color: var(--border);
+  background: var(--surface-2);
+}
+
+.account-menu__chevron {
+  color: var(--muted);
+}
+
+.account-menu__panel {
+  left: auto;
+  right: 0;
+}
+
+.account-menu__who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px 12px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.account-menu__identity {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.account-menu__email {
+  max-width: 240px;
+  overflow: hidden;
+  color: var(--text-h);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  border: 1px solid var(--border-strong);
+  color: var(--text-h);
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: 0.86rem;
+}
+
+.avatar--large {
+  width: 40px;
+  height: 40px;
+  font-size: 1rem;
+}
+
+.role-chip {
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  background: var(--surface-3);
+  color: var(--muted);
+}
+
+.role-chip--admin {
+  background: color-mix(in srgb, var(--gold) 16%, transparent);
+  color: var(--gold);
+}
+
+/* The account chip AuthPanel shows when signed in (the shell uses the account menu instead). */
+.account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-size: 0.86rem;
+}
+
+.account__avatar {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  color: var(--text-h);
+  font-family: var(--mono);
+}
+
+.account__who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* League tabs ---------------------------------------------------------------------------------- */
+
+.league-nav {
+  border-top: 1px solid var(--border);
+}
+
+.league-nav__list {
+  display: flex;
+  gap: 2px;
+  margin: 0;
+  padding: 0 clamp(12px, 4vw, 40px);
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+
+.league-nav__link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 0.88rem;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.15s;
+}
+
+.league-nav__link:hover {
+  color: var(--text-h);
+}
+
+.league-nav__link::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -1px;
+  height: 2px;
+  background: transparent;
+}
+
+.league-nav__link.is-active {
+  color: var(--text-h);
+}
+
+.league-nav__link.is-active::after {
+  background: var(--accent);
+}
+
+/* Server status strip -------------------------------------------------------------------------- */
+
+.server-banner {
+  display: none;
+}
+
+.server-banner.is-visible {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 7px clamp(12px, 4vw, 40px);
+  border-top: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  background: var(--accent-soft);
+  color: var(--text-h);
+  font-size: 0.84rem;
+  text-align: center;
+}
+
+.server-banner__pulse {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: server-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes server-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* Holdings tape -------------------------------------------------------------------------------- */
+
+.ticker-tape {
+  display: flex;
+  align-items: stretch;
+  height: 30px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  font-size: 0.8rem;
+  overflow: hidden;
+}
+
+.ticker-tape__label {
+  display: grid;
+  place-items: center;
+  padding: 0 12px 0 clamp(12px, 4vw, 40px);
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  position: relative;
+  z-index: 1;
+}
+
+.ticker-tape__viewport {
+  flex: 1;
+  overflow: hidden;
+}
+
+.ticker-tape__track {
+  display: flex;
+  width: max-content;
+  height: 100%;
+  animation: tape linear infinite;
+}
+
+.ticker-tape:hover .ticker-tape__track,
+.ticker-tape:focus-within .ticker-tape__track {
+  animation-play-state: paused;
+}
+
+@keyframes tape {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.ticker-tape__strip {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ticker-tape__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 22px;
+  border-right: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.ticker-tape__symbol {
+  font-family: var(--mono);
+  font-weight: 500;
+  color: var(--text-h);
+}
+
+.ticker-tape__price {
+  font-family: var(--mono);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.ticker-tape__arrow {
+  font-size: 0.6rem;
+}
+
+.ticker-tape__change {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--mono);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Invite page ---------------------------------------------------------------------------------- */
+
+.join {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(300px, 420px);
+  gap: clamp(24px, 5vw, 64px);
+  align-items: start;
+}
+
+.join__pitch {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.join__pitch .eyebrow {
+  color: var(--accent);
+}
+
+.auth-card__notice {
+  margin-bottom: 16px;
+}
+
+@media (max-width: 860px) {
+  .join {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Phone tab bar and "More" sheet --------------------------------------------------------------- */
+
+.tabbar {
+  display: none;
+}
+
+.tabbar__list {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tabbar__item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+  min-height: 58px;
+  padding: 6px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.tabbar__item.is-active {
+  color: var(--accent);
+}
+
+.tabbar__item.is-active::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 28%;
+  right: 28%;
+  height: 2px;
+  background: var(--accent);
+}
+
+.tabbar__label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body.has-sheet {
+  overflow: hidden;
+}
+
+.sheet {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.sheet__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  animation: sheet-fade 0.18s ease-out;
+}
+
+.sheet__panel {
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  max-height: 85svh;
+  overflow-y: auto;
+  padding: 4px 0 calc(12px + env(safe-area-inset-bottom));
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  box-shadow: var(--shadow-lg);
+  outline: none;
+  animation: sheet-up 0.2s ease-out;
+}
+
+@keyframes sheet-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+.sheet__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 4px 18px;
+}
+
+.sheet__title {
+  margin: 0;
+  font-size: 1.05rem;
+  text-transform: none;
+  letter-spacing: -0.01em;
+}
+
+.sheet__close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.sheet__group {
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+
+.sheet__group:first-of-type {
+  border-top: 0;
+}
+
+.sheet__group-title {
+  margin: 0;
+  padding: 8px 18px 4px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.sheet__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sheet__item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 0;
+  background: transparent;
+  color: var(--text-h);
+  font-size: 0.95rem;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.sheet__item .icon {
+  color: var(--muted);
+}
+
+.sheet__item:hover,
+.sheet__item:focus-visible {
+  background: var(--surface-2);
+}
+
+.sheet__item.is-current,
+.sheet__item.is-current .icon {
+  color: var(--accent);
+}
+
+/* Small screens -------------------------------------------------------------------------------- */
+
+@media (max-width: 720px) {
+  .app-header__bar {
+    gap: 10px;
+    min-height: 52px;
+  }
+
+  .league-nav {
+    display: none;
+  }
+
+  /* The market clock keeps only its dot and "Open" / "Closed". */
+  .market-status {
+    padding: 4px 0;
+    border-left: 0;
+  }
+
+  .market-status__exchange,
+  .market-status__time {
+    display: none;
+  }
+
+  /* Signed in, the theme switch lives in the account menu and the More sheet. */
+  .app--signed-in .app-header__end > .icon-button {
+    display: none;
+  }
+
+  /* Fingers need 44px: the brand mark alone is narrower, and menu rows are 40px on desktop. */
+  .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .app-header__brand {
+    min-width: 44px;
+  }
+
+  .popover__action {
+    min-height: 44px;
+  }
+
+  .app--signed-in .app-main {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+
+  .tabbar {
+    display: block;
+    position: fixed;
+    z-index: 25;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--header-bg);
+    border-top: 1px solid var(--border);
+  }
+
+  /* Menus hang full width under the header bar, so they never run off a narrow screen. */
+  .app-header__bar {
+    position: relative;
+  }
+
+  .switcher,
+  .account-menu {
+    position: static;
+  }
+
+  .popover,
+  .account-menu__panel {
+    top: calc(100% + 2px);
+    left: 12px;
+    right: 12px;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Only the dot: the bell and the league name need the room, and pages with prices show the words. */
+  .app-header__live {
+    padding: 8px;
+  }
+
+  .app-header__live .live-badge__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .brand__name {
+    display: none;
+  }
+}
+
+@media (max-width: 360px) {
+  .market-status {
+    display: none;
+  }
+}
+
+/* A count on a tab or menu item (trade offers waiting) ------------------------------------------ */
+
+.count-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.trade-tab .count-badge {
+  margin-left: 0;
+}
+
+.tabbar__item .count-badge {
+  position: absolute;
+  top: 4px;
+  left: calc(50% + 6px);
+  margin: 0;
+}

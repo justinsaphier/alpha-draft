@@ -1,15 +1,8 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
+import { send } from './api.js';
+import { ApiError } from './apiError.js';
 
-// Thrown when the backend rejects a request. Carries the HTTP status and,
-// for validation failures, a { field: message } map from the response body.
-export class ApiError extends Error {
-  constructor(status, message, fieldErrors = {}) {
-    super(message);
-    this.name = 'ApiError';
-    this.status = status;
-    this.fieldErrors = fieldErrors;
-  }
-}
+// ApiError lives in apiError.js; it is still exported from here for existing imports.
+export { ApiError };
 
 // Turns a failed response into an ApiError. Expects validation errors as
 // { "errors": { "ticker": "...", "name": "..." } } and/or a "message",
@@ -31,8 +24,10 @@ async function toApiError(response) {
   return new ApiError(response.status, message, fieldErrors);
 }
 
+// Goes through api.js, so stock requests share the cold-start retries, the "waking up" banner and
+// the sign-out on a 401 with every other request.
 async function request(path, options = {}) {
-  const response = await fetch(`${API_BASE_URL}${path}`, options);
+  const response = await send(path, options);
 
   if (!response.ok) {
     throw await toApiError(response);
@@ -95,7 +90,7 @@ export async function startPriceRefresh(token) {
 }
 
 // Sign-up and sign-in go through the backend only; React never talks to Supabase.
-// Each resolves to { token, email, role } on success.
+// Each resolves to { token, email, role, userId } on success (an older backend leaves out userId).
 export async function signUp(credentials) {
   const response = await request('/auth/signup', jsonOptions('POST', credentials));
   return response.json();

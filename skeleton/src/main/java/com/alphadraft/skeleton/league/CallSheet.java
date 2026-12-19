@@ -12,11 +12,15 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 
 // A team's calls for one month: whether they are locked, and how. The picks live in CallPick.
 @Entity
 @Table(name = "league_call_sheets", uniqueConstraints = @UniqueConstraint(columnNames = {"teamId", "monthIndex"}))
 public class CallSheet {
+
+    private static final String DRAFT = "Draft ";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -57,6 +61,27 @@ public class CallSheet {
     public void confirm(String note) {
         this.submitted = true;
         this.note = note;
+    }
+
+    // The player changed their calls without submitting them. A submitted sheet stays submitted.
+    public void saveDraft(Instant at) {
+        this.note = (submitted ? "Saved " : DRAFT) + at;
+    }
+
+    public boolean isDraft() {
+        return !submitted && note != null && note.startsWith(DRAFT);
+    }
+
+    // When the player last saved, from the note, or null when they never did.
+    public Instant savedAt() {
+        if (note == null) {
+            return null;
+        }
+        try {
+            return Instant.parse(note.substring(note.lastIndexOf(' ') + 1));
+        } catch (DateTimeParseException e) {
+            return null;
+        }
     }
 
     // The month has started: these calls are final.

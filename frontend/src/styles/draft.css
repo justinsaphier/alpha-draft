@@ -1,0 +1,907 @@
+/* The draft room: clock bar, available stocks, queue, roster, board, lobby and results.
+   --team is the colour of the team an element is about; --dr-top is the height of the app's header. */
+
+.dr {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dr h2 {
+  margin: 0;
+}
+
+.dr-swatch {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  background: var(--team, var(--border-strong));
+}
+
+.dr-here {
+  color: var(--positive);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.dr-here::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* Clock bar ------------------------------------------------------------------------------------ */
+
+.dr-clock {
+  position: sticky;
+  top: var(--dr-top, 0);
+  z-index: 10;
+  padding: 14px 20px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-left: 5px solid var(--team, var(--border-strong));
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+}
+
+.dr-clock.is-mine {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+}
+
+.dr-clock__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.dr-clock__who {
+  min-width: 0;
+}
+
+.dr-clock__name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+
+.dr-clock__meta {
+  color: var(--muted);
+}
+
+.dr-clock__next {
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.dr-timer {
+  flex-shrink: 0;
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  min-width: 130px;
+}
+
+.dr-timer__value {
+  color: var(--text-h);
+  font-family: var(--mono);
+  font-size: 2.4rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.dr-timer__label {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.dr-timer__track {
+  width: 100%;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--surface-3);
+}
+
+.dr-timer__track span {
+  display: block;
+  height: 100%;
+  background: var(--muted);
+}
+
+.is-low .dr-timer__value {
+  color: var(--accent);
+}
+
+.is-low .dr-timer__track span {
+  background: var(--accent);
+}
+
+.is-urgent .dr-timer__value {
+  color: var(--danger);
+  animation: dr-pulse 1s ease-in-out infinite;
+}
+
+.is-urgent .dr-timer__track span {
+  background: var(--danger);
+}
+
+@keyframes dr-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* Your turn, alerts and tabs ------------------------------------------------------------------- */
+
+.dr-turn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 14px 20px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+
+.dr-turn__text {
+  flex: 1 1 260px;
+}
+
+.dr-turn__title {
+  color: var(--text-h);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.dr-turn__actions,
+.dr-alerts,
+.dr-done__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.dr-alerts [aria-pressed]::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+}
+
+.dr-alerts [aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--text-h);
+}
+
+.dr-alerts [aria-pressed='true']::before {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.dr-tabs {
+  display: none;
+}
+
+/* Panels --------------------------------------------------------------------------------------- */
+
+.dr-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.dr-grid--live {
+  grid-template-areas: 'stocks queue' 'stocks roster' 'stocks recent' 'board board';
+  grid-template-rows: auto auto 1fr auto;
+}
+
+.dr-grid--watch {
+  grid-template-areas: 'board board' 'stocks recent';
+}
+
+.dr-grid--lobby {
+  grid-template-areas: 'stocks queue' 'stocks teams';
+  grid-template-rows: auto 1fr;
+}
+
+.dr-panel--stocks {
+  grid-area: stocks;
+}
+
+.dr-panel--queue {
+  grid-area: queue;
+}
+
+.dr-panel--roster {
+  grid-area: roster;
+}
+
+.dr-panel--recent {
+  grid-area: recent;
+}
+
+.dr-panel--board {
+  grid-area: board;
+}
+
+.dr-panel--teams {
+  grid-area: teams;
+}
+
+.dr-stocks,
+.dr-queue,
+.dr-roster,
+.dr-feed,
+.dr-teams,
+.dr-rosters {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dr-hint {
+  padding: 8px 12px;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--text-h);
+  font-size: 0.86rem;
+}
+
+/* Available stocks ----------------------------------------------------------------------------- */
+
+.dr-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.dr-stock {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(170px, auto);
+  align-items: center;
+  gap: 4px 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.dr-stock__who {
+  display: block;
+  min-width: 0;
+}
+
+.dr-stock__who.ticker-link:hover {
+  text-decoration: none;
+}
+
+.dr-stock__who:hover .dr-stock__name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.dr-stock__top {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dr-stock__top .mono {
+  display: inline-block;
+  min-width: 4.2em;
+}
+
+.dr-stock__sector,
+.dr-stock__month {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.dr-stock__numbers {
+  display: grid;
+  justify-items: end;
+  font-family: var(--mono);
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
+
+.dr-stock__month {
+  font-family: var(--sans);
+}
+
+.dr-stock__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.dr-none {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 24px 0;
+  color: var(--muted);
+  text-align: center;
+}
+
+.dr-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* Queue ---------------------------------------------------------------------------------------- */
+
+.dr-auto {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.dr-auto.is-on {
+  border-color: var(--accent);
+}
+
+.dr-switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 48px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  cursor: pointer;
+}
+
+.dr-switch::before {
+  content: '';
+  position: absolute;
+  inset: 9px 1px;
+  border: 1px solid var(--muted);
+  border-radius: 13px;
+  background: var(--surface-3);
+}
+
+.dr-switch span {
+  position: absolute;
+  top: 13px;
+  left: 5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 0.15s;
+}
+
+.dr-switch[aria-checked='true']::before {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.dr-switch[aria-checked='true'] span {
+  background: var(--accent-text);
+  transform: translateX(20px);
+}
+
+.dr-queue {
+  max-height: 460px;
+  overflow-y: auto;
+}
+
+.dr-queue__row {
+  display: grid;
+  grid-template-columns: 1.6em minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px;
+  border-top: 1px solid var(--border);
+}
+
+.dr-queue__row.is-next {
+  background: var(--accent-soft);
+}
+
+.dr-queue__place,
+.dr-queue__price,
+.dr-feed__number {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.84rem;
+}
+
+.dr-queue__who {
+  display: grid;
+  min-width: 0;
+}
+
+.dr-queue__actions {
+  display: flex;
+}
+
+.dr-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: 1.05rem;
+  cursor: pointer;
+}
+
+.dr-icon:hover:not(:disabled) {
+  background: var(--surface-3);
+  color: var(--text-h);
+}
+
+.dr-icon:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* Roster, latest picks, teams ------------------------------------------------------------------ */
+
+.dr-roster li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 50px;
+  padding: 6px 0 6px 10px;
+  border-top: 1px solid var(--border);
+  border-left: 3px solid var(--border);
+}
+
+.dr-roster li.is-filled {
+  border-left-color: var(--positive);
+}
+
+.dr-roster__text {
+  display: grid;
+  min-width: 0;
+}
+
+.dr-roster__spot {
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+.dr-roster__stock {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dr-roster .live-price {
+  font-family: var(--mono);
+  font-size: 0.86rem;
+}
+
+.dr-feed li,
+.dr-teams li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.dr-feed__text,
+.dr-teams__name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Board ---------------------------------------------------------------------------------------- */
+
+.dr-board-wrap {
+  overflow-x: auto;
+}
+
+.dr-board {
+  min-width: 100%;
+  width: max-content;
+}
+
+.dr-board th,
+.dr-board td {
+  position: static;
+  width: 112px;
+  max-width: 132px;
+  padding: 8px 10px;
+  border-right: 1px solid var(--border);
+  text-align: center;
+  text-transform: none;
+  letter-spacing: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+
+.dr-board thead th {
+  border-top: 3px solid var(--team, transparent);
+  color: var(--text-h);
+  font-size: 0.8rem;
+}
+
+.dr-board .dr-board__round {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: 54px;
+  background: var(--surface);
+  color: var(--muted);
+  font-family: var(--mono);
+  white-space: nowrap;
+}
+
+.dr-board__note {
+  display: block;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+.dr-board__note.dr-here {
+  color: var(--positive);
+}
+
+.dr-board td {
+  height: 56px;
+}
+
+.dr-board td.is-filled {
+  background: color-mix(in srgb, var(--team) 18%, var(--surface));
+}
+
+.dr-board td.is-filled .ticker-link {
+  color: var(--text-h);
+  font-family: var(--mono);
+  font-weight: 600;
+}
+
+.dr-board td.is-mine:not(.is-filled) {
+  background: var(--accent-soft);
+}
+
+.dr-board td.is-now {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.dr-board__now {
+  display: block;
+  color: var(--accent);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.dr-board__pick {
+  display: block;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.7rem;
+}
+
+/* Stock drawer: Sheet's bottom sheet on phones, a side panel on wider screens -------------------- */
+
+.dr-drawer {
+  padding: 4px 18px 0;
+}
+
+.dr-drawer__foot {
+  position: sticky;
+  bottom: calc(-12px - env(safe-area-inset-bottom));
+  z-index: 1;
+  display: grid;
+  gap: 10px;
+  margin: 16px -18px 0;
+  padding: 12px 18px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.dr-drawer__actions {
+  display: flex;
+  gap: 10px;
+}
+
+.dr-drawer__actions .button {
+  flex: 1;
+  min-height: 44px;
+}
+
+@media (min-width: 721px) {
+  .sheet:has(.dr-drawer) {
+    align-items: stretch;
+    justify-content: flex-end;
+  }
+
+  .sheet__panel:has(.dr-drawer) {
+    display: flex;
+    flex-direction: column;
+    max-width: 440px;
+    max-height: none;
+    border-width: 0 0 0 1px;
+    border-radius: 0;
+    animation-name: dr-slide;
+  }
+
+  .sheet__body:has(.dr-drawer),
+  .dr-drawer {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
+
+  .dr-drawer__foot {
+    margin-top: auto;
+  }
+}
+
+@keyframes dr-slide {
+  from {
+    opacity: 0;
+    transform: translateX(32px);
+  }
+}
+
+/* Lobby and results ---------------------------------------------------------------------------- */
+
+.dr-lobby,
+.dr-done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 32px;
+  padding: 22px 24px;
+  border: 1px solid var(--border);
+  border-top: 2px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.dr-lobby__tip {
+  flex: 1 1 280px;
+  max-width: 44em;
+}
+
+.dr-units {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.dr-unit {
+  display: grid;
+  justify-items: center;
+  min-width: 62px;
+  padding: 10px 8px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.dr-unit__value {
+  color: var(--text-h);
+  font-family: var(--mono);
+  font-size: 1.7rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.dr-unit__label {
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.dr-done h1 {
+  margin-bottom: 6px;
+}
+
+.dr-rosters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.dr-rosters .panel {
+  border-top: 3px solid var(--team);
+}
+
+.dr-rosters .panel.is-mine {
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+}
+
+.dr-rosters__team {
+  font-size: 1rem;
+}
+
+.dr-rosters__spots {
+  margin: 0;
+}
+
+.dr-rosters__spots > div {
+  padding: 7px 0;
+  border-top: 1px solid var(--border);
+}
+
+.dr-rosters__spots dt {
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.dr-rosters__spots dd {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+}
+
+.dr-rosters__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.86rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Narrow screens: one panel at a time ------------------------------------------------------------ */
+
+@media (max-width: 900px) {
+  .dr-grid {
+    display: block;
+  }
+
+  .dr-grid > .dr-panel:not(.is-current) {
+    display: none;
+  }
+
+  .dr-grid > .dr-panel + .dr-panel.is-current {
+    margin-top: 0;
+  }
+
+  .dr-panel--recent.is-current {
+    margin-bottom: 16px;
+  }
+
+  .dr-tabs {
+    display: flex;
+    gap: 4px;
+  }
+
+  .dr-tabs button {
+    flex: 1;
+    min-height: 44px;
+    padding: 0 4px;
+    border: 0;
+    border-bottom: 2px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.86rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .dr-tabs button[aria-pressed='true'] {
+    border-bottom-color: var(--accent);
+    color: var(--text-h);
+  }
+
+  .dr-clock {
+    padding: 10px 14px 0;
+  }
+
+  .dr-clock__name {
+    font-size: 1.15rem;
+  }
+
+  .dr-clock__meta,
+  .dr-clock__next {
+    font-size: 0.8rem;
+  }
+
+  .dr-timer {
+    min-width: 92px;
+  }
+
+  .dr-timer__value {
+    font-size: 1.7rem;
+  }
+
+  .dr-queue {
+    max-height: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .dr .button--small,
+  .dr-filters > * {
+    min-height: 44px;
+  }
+
+  .dr-panel {
+    padding: 16px 14px;
+  }
+
+  .dr-filters {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .dr-filters input {
+    grid-column: 1 / -1;
+  }
+
+  .dr-stock {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .dr-stock__who {
+    grid-column: 1 / -1;
+  }
+
+  .dr-stock__numbers {
+    justify-items: start;
+  }
+
+  .dr-icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .dr-queue__price {
+    display: none;
+  }
+
+  .dr-turn {
+    padding: 14px;
+  }
+
+  .dr-turn__actions .button {
+    min-height: 44px;
+  }
+
+  .dr-lobby,
+  .dr-done {
+    padding: 18px 16px;
+  }
+
+  .dr-board th,
+  .dr-board td {
+    width: 92px;
+    padding: 8px 6px;
+  }
+
+  .dr-board .dr-board__round {
+    width: 44px;
+  }
+}

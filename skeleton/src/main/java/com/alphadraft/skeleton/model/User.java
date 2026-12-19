@@ -8,6 +8,8 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 // Stored in the "users" table. The password is kept only as a BCrypt hash.
 @Entity
@@ -41,6 +43,11 @@ public class User {
     @Column(length = 300)
     private String credentials;
 
+    // When the password last changed. Sign-in tokens issued before this moment no longer work. Always
+    // a whole second (tokens carry whole seconds). Null if the password never changed, including on
+    // rows from before this column existed.
+    private Instant credentialsChangedAt;
+
     // Required by JPA. Application code uses the constructor below.
     protected User() {
     }
@@ -67,8 +74,26 @@ public class User {
         return role;
     }
 
-    public void changePasswordHash(String passwordHash) {
+    // Sets a new password and retires every token issued until now. Tokens carry whole seconds, so the
+    // change is dated at the start of the next second: no older token can share that second, and
+    // TokenService never dates a new token before it. Two changes in one second still move it forward.
+    public void changePasswordHash(String passwordHash, Instant now) {
         this.passwordHash = passwordHash;
+        Instant next = now.truncatedTo(ChronoUnit.SECONDS).plusSeconds(1);
+        if (credentialsChangedAt != null && !next.isAfter(credentialsChangedAt)) {
+            next = credentialsChangedAt.plusSeconds(1);
+        }
+        this.credentialsChangedAt = next;
+    }
+
+    public Instant getCredentialsChangedAt() {
+        return credentialsChangedAt;
+    }
+
+    // False for a token issued before the last password change (or with no issue time when the password
+    // has changed). Every token is accepted while the password has never changed.
+    public boolean acceptsTokenIssuedAt(Instant issuedAt) {
+        return credentialsChangedAt == null || (issuedAt != null && !issuedAt.isBefore(credentialsChangedAt));
     }
 
     public String getDisplayName() {

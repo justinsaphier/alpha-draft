@@ -1,0 +1,575 @@
+/* Trades, add / drop and the transaction log. Tokens only, so both themes work. */
+
+.trades {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.trades .button,
+.confirm .button,
+.trade-rules .button,
+.trades input:not([type='checkbox']),
+.trades select,
+.trade-rules select {
+  min-height: 44px;
+}
+
+.trades .state .button {
+  min-height: 44px;
+}
+
+.trades__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.trades__head > div:first-child {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.trades h1 {
+  overflow-wrap: anywhere;
+}
+
+.trades h1 + .muted {
+  margin-top: 4px;
+  max-width: 64ch;
+}
+
+.trades__status {
+  margin-top: 8px;
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.trades__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.trades__list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.trades__list:focus-visible {
+  box-shadow: none;
+}
+
+/* Tabs ----------------------------------------------------------------------------------------- */
+
+.trade-tabs {
+  display: flex;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+  scrollbar-width: none;
+}
+
+.trade-tab {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.88rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.trade-tab:hover,
+.trade-tab.is-active {
+  color: var(--text-h);
+}
+
+.trade-tab.is-active {
+  border-bottom-color: var(--accent);
+}
+
+/* The strip scrolls, which would clip a ring drawn outside the tab. */
+.trade-tab:focus-visible {
+  box-shadow: none;
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+
+/* One trade ------------------------------------------------------------------------------------ */
+
+.trade-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.trade-card__head,
+.trade-card__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.trade-card__title {
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.trade-pill--done {
+  background: var(--positive-soft);
+  color: var(--positive);
+}
+
+.trade-pill--bad {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.trade-swaps__sides,
+.trade-swap,
+.trade-pair {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr) 24px minmax(0, 1fr);
+  gap: 6px 12px;
+  align-items: center;
+}
+
+.trade-swaps__sides {
+  padding-bottom: 6px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.trade-swaps__sides span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.trade-swaps__sides span:first-child {
+  grid-column: 2;
+}
+
+.trade-swaps__sides span:last-child {
+  grid-column: 4;
+}
+
+.trade-swaps__list,
+.free-agents,
+.claim-list,
+.log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trade-swap {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.trade-swap__spot,
+.trade-pair__spot {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.trade-swap__arrow {
+  color: var(--muted);
+  text-align: center;
+}
+
+.trade-stock {
+  min-width: 0;
+}
+
+.trade-stock__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.trade-stock__ticker {
+  font-size: 1rem;
+}
+
+.trade-stock__name {
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.84rem;
+  overflow-wrap: anywhere;
+}
+
+.trade-stock__numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-size: 0.86rem;
+}
+
+.trade-stock__note,
+.waiver-note {
+  color: var(--accent);
+  font-size: 0.8rem;
+}
+
+.trade-return {
+  white-space: nowrap;
+}
+
+.trade-return__label {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.trade-card__message {
+  padding-left: 12px;
+  border-left: 2px solid var(--accent);
+  color: var(--text-h);
+}
+
+.trade-card__message,
+.trade-card__reason,
+.trade-team {
+  overflow-wrap: anywhere;
+}
+
+.trade-card__when {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.trade-time.is-soon {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.trade-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Building an offer ---------------------------------------------------------------------------- */
+
+.trade-partner {
+  max-width: 420px;
+}
+
+.trade-board,
+.trade-rules fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.trade-board legend {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 0 0 8px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.trade-pair {
+  margin-bottom: 8px;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.trade-pair:hover {
+  border-color: var(--border-strong);
+}
+
+.trade-pair.is-on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.trade-pair.is-locked {
+  background: var(--surface-2);
+  cursor: not-allowed;
+}
+
+.trade-pair__spot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.trade-pair input,
+.trade-rule input {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.trade-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.trade-roster {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.trade-roster th,
+.trade-roster td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.trade-roster thead th {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.trade-roster tbody th {
+  font-weight: 500;
+}
+
+.trade-roster tr.is-changed {
+  background: var(--accent-soft);
+}
+
+/* Add / drop ----------------------------------------------------------------------------------- */
+
+.move-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.move-panel__sides,
+.move-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.move-filters {
+  margin-bottom: 10px;
+}
+
+.free-agents li,
+.claim-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.free-agents li.is-on {
+  background: var(--accent-soft);
+}
+
+.free-agents + .button {
+  margin-top: 12px;
+}
+
+.free-agents__numbers {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 0.86rem;
+}
+
+/* Transactions --------------------------------------------------------------------------------- */
+
+.log__entry {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 6px 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.log__meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.log__text {
+  overflow-wrap: anywhere;
+}
+
+/* Rules panel ---------------------------------------------------------------------------------- */
+
+.trade-rules,
+.trade-rules fieldset {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.trade-rule {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.trade-rule > span {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Confirm dialog ------------------------------------------------------------------------------- */
+
+.confirm {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.confirm__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.confirm__panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(460px, 100%);
+  max-height: calc(100svh - 32px);
+  overflow-y: auto;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  animation: confirm-in 0.14s ease-out;
+}
+
+.confirm__panel:focus {
+  outline: none;
+}
+
+.confirm__title {
+  margin: 0;
+  font-size: 1.1rem;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+
+.confirm__body,
+.confirm__field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.confirm__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* index.css turns every animation off for people who ask for reduced motion. */
+@keyframes confirm-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Phones --------------------------------------------------------------------------------------- */
+
+@media (max-width: 640px) {
+  .trade-swaps__sides,
+  .trade-swap,
+  .trade-pair {
+    grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .trade-swaps__sides span:first-child {
+    grid-column: 1;
+  }
+
+  .trade-swaps__sides span:last-child {
+    grid-column: 3;
+  }
+
+  .trade-swap__spot,
+  .trade-pair__spot {
+    grid-column: 1 / -1;
+  }
+
+  .trade-card__actions {
+    width: 100%;
+  }
+
+  .trade-card__actions .button {
+    flex: 1;
+  }
+
+  .move-panel .button {
+    white-space: normal;
+  }
+
+  .log__entry {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .log__meta {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .move-filters {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .claim-list li {
+    flex-wrap: wrap;
+  }
+}

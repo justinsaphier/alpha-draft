@@ -20,7 +20,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 //  3. Gives a league that has not started its season, and has no first month (possible on leagues
 //     created before the first month was required), next month as its first month. The admin can
 //     change it until the season starts.
-//  4. On PostgreSQL, drops the old unique rules that allowed only one team per email and one price
+//  4. Gives every league without an invite code one, so leagues from before invite links have a link.
+//  5. On PostgreSQL, drops the old unique rules that allowed only one team per email and one price
 //     per stock and month across the whole app. Hibernate's schema update adds the new per-league
 //     rules but never removes old ones.
 @Component
@@ -37,9 +38,12 @@ public class LeagueSeeder implements CommandLineRunner {
     private final JdbcTemplate jdbc;
     private final DataSource dataSource;
     private final Clock clock;
+    private final InviteCodes inviteCodes;
 
     public LeagueSeeder(LeagueRepository leagues, EntityManager entities, TransactionTemplate transactions,
-                        JdbcTemplate jdbc, DataSource dataSource, Clock clock) {
+                        JdbcTemplate jdbc, DataSource dataSource, Clock clock,
+                        InviteCodes inviteCodes) {
+        this.inviteCodes = inviteCodes;
         this.clock = clock;
         this.leagues = leagues;
         this.entities = entities;
@@ -73,6 +77,10 @@ public class LeagueSeeder implements CommandLineRunner {
                 leagues.save(league);
                 log.info("League {} had no first month; set it to {}", league.getId(), nextMonth);
             }
+        }
+        int coded = inviteCodes.backfill();
+        if (coded > 0) {
+            log.info("Gave {} leagues an invite code", coded);
         }
         if (isPostgres()) {
             PER_LEAGUE_TABLES.forEach(this::dropUniqueRulesWithoutLeague);

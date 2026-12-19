@@ -1,106 +1,109 @@
-import { useEffect, useState } from 'react';
-import { changePassword, getMyProfile, getPlayer, updateMyProfile } from '../services/accountService.js';
-import { formatDateTime } from '../utils/format.js';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router';
+import Icon from '../components/layout/Icon.jsx';
+import Avatar from '../components/profile/Avatar.jsx';
+import CareerStats from '../components/profile/CareerStats.jsx';
+import ChangePasswordForm from '../components/profile/ChangePasswordForm.jsx';
+import EditProfileForm from '../components/profile/EditProfileForm.jsx';
+import NotificationSettings from '../components/profile/NotificationSettings.jsx';
+import ErrorState from '../components/ui/ErrorState.jsx';
+import { PageSkeleton } from '../components/ui/Skeleton.jsx';
+import { leagueStatusLabel } from '../leagues/status.js';
+import { paths } from '../routes/paths.js';
+import { getMyProfile, getPlayer } from '../services/accountService.js';
+import { formatTradeDate } from '../utils/format.js';
+import { fmtPts } from '../utils/points.js';
+import '../styles/account.css';
 
-const STATUS_LABELS = {
-  REGISTRATION: 'sign-ups open',
-  DRAFTING: 'drafting',
-  PRESEASON: 'draft complete',
-  IN_SEASON: 'in season',
-  COMPLETE: 'complete',
-};
-
-// Your own profile (editable, with a password change) or another player's (read only).
-// userId null means your own.
+// Your own profile (editable, with email settings and a password change) or another player's (read
+// only). userId null means your own.
 function ProfilePage({ userId = null, token, onUnauthorized, onBack }) {
   const own = userId == null;
+  const { hash } = useLocation();
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     (own ? getMyProfile(token) : getPlayer(userId, token))
       .then((next) => {
-        if (!cancelled) setProfile(next);
+        if (cancelled) return;
+        setProfile(next);
+        setError(null);
       })
       .catch((err) => {
         if (err.status === 401) onUnauthorized?.();
-        if (!cancelled) setError(err.message);
+        if (!cancelled) setError(err);
       });
     return () => {
       cancelled = true;
     };
-  }, [own, userId, token, onUnauthorized]);
+  }, [own, userId, token, onUnauthorized, attempt]);
 
-  if (error) return <p role="alert" className="notice notice--error">Could not load the profile: {error}</p>;
-  if (!profile) return <p className="loading">Loading the profile…</p>;
+  // Emails link to /profile#notifications, which only exists once the profile has loaded.
+  const isLoaded = profile !== null;
+  useEffect(() => {
+    if (isLoaded && hash === '#notifications') {
+      document.getElementById('notifications')?.scrollIntoView?.();
+    }
+  }, [isLoaded, hash]);
+
+  const retry = useCallback(() => {
+    setError(null);
+    setAttempt((n) => n + 1);
+  }, []);
+
+  if (error && !profile) {
+    return error.status === 404 ? (
+      <ErrorState as="h1" title="We couldn’t find that player" message={error.message} action={<Link className="button" to={paths.trophies()}>Open the trophy room</Link>} />
+    ) : (
+      <ErrorState as="h1" title="Could not load the profile" message={error.message} onRetry={retry} />
+    );
+  }
+  if (!profile) return <PageSkeleton label="Loading the profile…" />;
 
   return (
     <div className="profile">
       {!own && onBack && (
-        <button type="button" className="text-link" onClick={onBack}>
-          ← Back
-        </button>
+        <div>
+          <button type="button" className="text-link" onClick={onBack}>
+            ← Back
+          </button>
+        </div>
       )}
-      <section className="hero">
+      <section className="profile-head">
+        <Avatar name={profile.publicName} color={profile.avatarColor} large />
         <div>
           <p className="eyebrow">{own ? 'Your profile' : 'Player profile'}</p>
           <h1>{profile.publicName}</h1>
           {profile.credentials && <p className="credentials">{profile.credentials}</p>}
           {own && <p className="muted small">Signed in as {profile.email}. Other players never see your email.</p>}
         </div>
-        <div className="hero__stats">
-          <div className="stat">
-            <span className="stat__label">Leagues won</span>
-            <span className="stat__value">
-              <span aria-hidden="true">🏆</span> {profile.trophyCount}
-            </span>
-          </div>
-        </div>
       </section>
 
-      <div className="admin-grid">
-        <section className="panel">
-          <h2>About</h2>
-          {profile.bio ? <p className="bio">{profile.bio}</p> : <p className="muted">{own ? 'You have not written a bio yet.' : 'No bio yet.'}</p>}
-          <h3>Trophies</h3>
-          {profile.trophies.length === 0 ? (
-            <p className="muted">No leagues won yet.</p>
-          ) : (
-            <ul className="list">
-              {profile.trophies.map((t) => (
-                <li key={t.leagueId}>
-                  <span aria-hidden="true">🏆</span>
-                  <span className="grow">
-                    <strong>{t.leagueName}</strong> with {t.teamName}
-                  </span>
-                  <span className="muted small">
-                    {t.points >= 0 ? '+' : ''}
-                    {Number(t.points).toFixed(1)} pts · {t.seasonMonths} mo · {formatDateTime(t.awardedAt)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <h3>Leagues</h3>
-          {profile.leagues.length === 0 ? (
-            <p className="muted">Not in a league yet.</p>
-          ) : (
-            <ul className="list">
-              {profile.leagues.map((m) => (
-                <li key={m.leagueId}>
-                  <span className="grow">
-                    <strong>{m.leagueName}</strong> · {m.teamName}
-                  </span>
-                  <span className="muted small">
-                    {STATUS_LABELS[m.leagueStatus] ?? m.leagueStatus}
-                    {own && m.teamStatus !== 'ACCEPTED' && ` · request ${m.teamStatus.toLowerCase()}`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+      <CareerStats career={profile.career} />
+
+      <div className={own ? 'admin-grid' : 'stack'}>
+        <div className="stack">
+          <section className="panel" aria-labelledby="about-title">
+            <h2 id="about-title">About</h2>
+            {profile.bio ? (
+              <p className="bio">{profile.bio}</p>
+            ) : (
+              <p className="muted">{own ? 'Nothing here yet. Tell the league how you invest.' : 'No bio yet.'}</p>
+            )}
+          </section>
+          <section className="panel" aria-labelledby="trophies-title">
+            <h2 id="trophies-title">Trophies</h2>
+            <TrophyShelf trophies={profile.trophies} own={own} />
+          </section>
+          <section className="panel" aria-labelledby="leagues-title">
+            <h2 id="leagues-title">Leagues</h2>
+            <Memberships leagues={profile.leagues} own={own} />
+          </section>
+          {own && <NotificationSettings token={token} />}
+        </div>
 
         {own && (
           <div className="stack">
@@ -113,118 +116,86 @@ function ProfilePage({ userId = null, token, onUnauthorized, onBack }) {
   );
 }
 
-function EditProfileForm({ profile, token, onSaved }) {
-  const [form, setForm] = useState({
-    displayName: profile.displayName ?? '',
-    bio: profile.bio ?? '',
-    credentials: profile.credentials ?? '',
-  });
-  const [message, setMessage] = useState(null);
-  const [error, setError] = useState(null);
-  const [busy, setBusy] = useState(false);
-
-  async function submit(event) {
-    event.preventDefault();
-    setBusy(true);
-    setMessage(null);
-    setError(null);
-    try {
-      onSaved(await updateMyProfile(form, token));
-      setMessage('Profile saved.');
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
+// teamId is null when the league has since been deleted: the trophy stays, without links. (It is missing
+// altogether from an older backend, which still has the league.)
+function TrophyShelf({ trophies, own }) {
+  if (trophies.length === 0) {
+    return <p className="muted">{own ? 'Win a league and its trophy appears here.' : 'No leagues won yet.'}</p>;
   }
-
   return (
-    <section className="panel" aria-labelledby="edit-profile-title">
-      <h2 id="edit-profile-title">Edit your profile</h2>
-      <form className="stack" onSubmit={submit}>
-        <label className="field">
-          <span>Display name</span>
-          <input value={form.displayName} maxLength={40} onChange={(e) => setForm({ ...form, displayName: e.target.value })} />
-        </label>
-        <label className="field">
-          <span>Credentials</span>
-          <input
-            value={form.credentials}
-            maxLength={300}
-            placeholder="e.g. CFA Level II, equity analyst at a regional bank"
-            onChange={(e) => setForm({ ...form, credentials: e.target.value })}
-          />
-        </label>
-        <label className="field">
-          <span>Bio</span>
-          <textarea
-            rows={5}
-            value={form.bio}
-            maxLength={1000}
-            placeholder="Your investing style, favourite sectors, anything you want other players to know."
-            onChange={(e) => setForm({ ...form, bio: e.target.value })}
-          />
-          <span className="muted small">{form.bio.length}/1000</span>
-        </label>
-        {message && <p className="notice" role="status">{message}</p>}
-        {error && <p className="notice notice--error" role="alert">{error}</p>}
-        <button type="submit" className="button button--primary" disabled={busy}>Save profile</button>
-      </form>
-    </section>
+    <ul className="trophy-shelf">
+      {trophies.map((t) => (
+        <li key={t.leagueId}>
+          <Icon name="trophy" size={28} />
+          <div>
+            <p>
+              {t.teamId === null ? (
+                <span className="strong">{t.leagueName}</span>
+              ) : (
+                <Link className="text-link strong" to={paths.standings(t.leagueId)}>
+                  {t.leagueName}
+                </Link>
+              )}
+            </p>
+            <p className="small">
+              {t.teamId == null ? t.teamName : <Link className="text-link" to={paths.team(t.leagueId, t.teamId)}>{t.teamName}</Link>}{' '}
+              <span className="mono">{fmtPts(t.points)}</span>
+            </p>
+            <p className="muted small">
+              {t.seasonMonths}-month season · {formatTradeDate(String(t.awardedAt).slice(0, 10))}
+            </p>
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 
-function ChangePasswordForm({ token }) {
-  const [current, setCurrent] = useState('');
-  const [next, setNext] = useState('');
-  const [confirm, setConfirm] = useState('');
-  const [message, setMessage] = useState(null);
-  const [error, setError] = useState(null);
-  const [busy, setBusy] = useState(false);
+const REQUEST_LABELS = { PENDING: 'request pending', REJECTED: 'request turned down' };
 
-  async function submit(event) {
-    event.preventDefault();
-    setMessage(null);
-    if (next !== confirm) {
-      setError('The new passwords do not match.');
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      await changePassword(current, next, token);
-      setCurrent('');
-      setNext('');
-      setConfirm('');
-      setMessage('Password changed.');
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
+function Memberships({ leagues, own }) {
+  if (leagues.length === 0) {
+    return own ? (
+      <>
+        <p className="muted">You’re not in a league yet. Join one, or start your own and invite friends.</p>
+        <div className="actions">
+          <Link className="button button--primary" to={paths.leagues()}>
+            Find a league
+          </Link>
+          <Link className="button" to={paths.newLeague()}>
+            Start a league
+          </Link>
+        </div>
+      </>
+    ) : (
+      <p className="muted">Not in a league yet.</p>
+    );
   }
-
   return (
-    <section className="panel" aria-labelledby="password-title">
-      <h2 id="password-title">Change password</h2>
-      <form className="stack" onSubmit={submit}>
-        <label className="field">
-          <span>Current password</span>
-          <input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>New password (at least 8 characters)</span>
-          <input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>Confirm new password</span>
-          <input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-        </label>
-        {message && <p className="notice" role="status">{message}</p>}
-        {error && <p className="notice notice--error" role="alert">{error}</p>}
-        <button type="submit" className="button" disabled={busy || !current || !next}>Change password</button>
-      </form>
-    </section>
+    <ul className="list">
+      {leagues.map((m) => (
+        <li key={m.leagueId}>
+          <span className="grow">
+            <Link className="text-link strong" to={paths.leagueHome(m.leagueId)}>
+              {m.leagueName}
+            </Link>{' '}
+            ·{' '}
+            {m.teamId != null && m.teamStatus === 'ACCEPTED' ? (
+              <Link className="text-link" to={paths.team(m.leagueId, m.teamId)}>
+                {m.teamName}
+              </Link>
+            ) : (
+              m.teamName
+            )}
+          </span>
+          <span className="muted small">
+            {m.rank != null && `#${m.rank} of ${m.teams} · `}
+            {leagueStatusLabel(m.leagueStatus)}
+            {own && m.teamStatus !== 'ACCEPTED' && ` · ${REQUEST_LABELS[m.teamStatus] ?? m.teamStatus.toLowerCase()}`}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

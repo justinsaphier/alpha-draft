@@ -51,7 +51,7 @@ class PasswordServiceTest {
         passwords.requestReset(email);
         ArgumentCaptor<String> body = ArgumentCaptor.forClass(String.class);
         verify(notifier).send(eq(email), anyString(), body.capture());
-        Matcher link = Pattern.compile("https://alphadraft\\.example/\\?reset=([A-Za-z0-9_-]+)").matcher(body.getValue());
+        Matcher link = Pattern.compile("https://alphadraft\\.example/reset-password\\?token=([A-Za-z0-9_-]+)").matcher(body.getValue());
         assertTrue(link.find(), "the email holds a reset link to the frontend");
         return link.group(1);
     }

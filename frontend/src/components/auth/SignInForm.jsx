@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { useAuth } from '../../auth/AuthContext.jsx';
+import { useAuth } from '../../auth/useAuth.js';
+import PasswordField from './PasswordField.jsx';
+import TextField from './TextField.jsx';
 
 // Shows the backend's message, or the first field error the backend sent.
 function errorMessage(err) {
@@ -7,9 +9,12 @@ function errorMessage(err) {
   return fieldMessage || err?.message || 'Could not sign in. Please try again.';
 }
 
-function SignInForm({ onForgotPassword }) {
+// email/onEmail are optional, to keep the typed email when switching between forms.
+function SignInForm({ onForgotPassword, email: sharedEmail, onEmail }) {
   const { signIn } = useAuth();
-  const [email, setEmail] = useState('');
+  const [ownEmail, setOwnEmail] = useState('');
+  const email = sharedEmail ?? ownEmail;
+  const setEmail = onEmail ?? setOwnEmail;
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -33,22 +38,15 @@ function SignInForm({ onForgotPassword }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} aria-label="Sign in">
-      <label>
-        Email
-        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
-      </label>
-      <label>
-        Password
-        <input
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          autoComplete="current-password"
-        />
-      </label>
-      {error && <p role="alert" className="error">{error}</p>}
-      <button type="submit" disabled={isSubmitting}>
+    <form onSubmit={handleSubmit} aria-label="Sign in" className="account-form" noValidate>
+      <TextField label="Email" type="email" value={email} onChange={setEmail} autoComplete="email" />
+      <PasswordField label="Password" value={password} onChange={setPassword} />
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      <button type="submit" className="button button--primary" disabled={isSubmitting}>
         {isSubmitting ? 'Signing in…' : 'Sign in'}
       </button>
       {onForgotPassword && (

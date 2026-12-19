@@ -2,6 +2,7 @@ package com.alphadraft.skeleton.repository;
 
 import com.alphadraft.skeleton.model.DailyPrice;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -12,7 +13,9 @@ public interface DailyPriceJpaRepository extends JpaRepository<DailyPrice, Long>
 
     boolean existsByStockIdAndTradeDate(int stockId, LocalDate tradeDate);
 
-    @Query("select p from DailyPrice p where p.tradeDate = "
-            + "(select max(q.tradeDate) from DailyPrice q where q.stockId = p.stockId)")
-    List<DailyPrice> findLatestForEachStock();
+    // Each stock's newest trading date, as [stockId, tradeDate] pairs.
+    @Query("select p.stockId, max(p.tradeDate) from DailyPrice p group by p.stockId")
+    List<Object[]> findNewestTradeDates();
+
+    List<DailyPrice> findByTradeDateIn(Collection<LocalDate> tradeDates);
 }

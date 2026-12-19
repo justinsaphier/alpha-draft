@@ -25,6 +25,15 @@ public final class BotTeams {
             "#0ea5e9", "#84cc16", "#e879f9", "#f97316", "#14b8a6",
             "#eab308", "#ef4444", "#6366f1", "#ec4899", "#22c55e");
 
+    // The colours a player may choose: all of these read well on the light and dark themes.
+    public static boolean isTeamColor(String color) {
+        return PLAYER_COLORS.contains(color) || BOTS.stream().anyMatch(bot -> bot.color().equals(color));
+    }
+
+    public static boolean isBotName(String name) {
+        return BOTS.stream().anyMatch(bot -> bot.name().equalsIgnoreCase(name));
+    }
+
     private BotTeams() {
     }
 }
