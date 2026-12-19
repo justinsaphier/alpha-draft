@@ -1,10 +1,11 @@
+import AddToCalendarButton from '../insights/AddToCalendarButton.jsx';
 import { Link } from 'react-router';
 import { paths } from '../../routes/paths.js';
 import { draftTime } from '../leagues/schedule.js';
 import useSecondsUntil from './useSecondsUntil.js';
 
 // The top of the lobby: how long until the draft, or how it will start.
-function LobbyHeader({ draft, offset, leagueId, canManage, request }) {
+function LobbyHeader({ draft, offset, leagueId, league, canManage, request }) {
   const left = useSecondsUntil(draft.draftAt, offset);
   const isPlaying = draft.myTeamId != null;
   const settings = (label) => (
@@ -24,6 +25,7 @@ function LobbyHeader({ draft, offset, leagueId, canManage, request }) {
           {left == null && canManage && <>There is no draft time yet. {settings('Set one or start the draft in Settings')}</>}
           {left != null && canManage && settings('Change the time or start now in Settings')}
         </p>
+        <AddToCalendarButton league={league} events={['draft']} />
       </div>
       <p className="dr-lobby__tip">
         {isPlaying &&

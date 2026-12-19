@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import AddToCalendarButton from '../components/insights/AddToCalendarButton.jsx';
 import CallControls from '../components/teams/CallControls.jsx';
 import CallPill from '../components/teams/CallPill.jsx';
 import CallResults from '../components/teams/CallResults.jsx';
@@ -89,7 +90,10 @@ function CallsPage({ leagueId, token, onUnauthorized }) {
             </Link>
           </p>
         </div>
-        <LiveBadge />
+        <div className="calls__tools">
+          <AddToCalendarButton league={summary} team={summary.myTeam} events={['calls']} label="Add deadlines to calendar" />
+          <LiveBadge />
+        </div>
       </div>
       <MonthStrip items={monthItems(summary, row)} value={month} onChange={chooseMonth} />
       <MonthCalls key={month} leagueId={leagueId} summary={summary} month={month} token={token} />

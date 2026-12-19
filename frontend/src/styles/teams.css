@@ -18,6 +18,13 @@
   margin-top: 4px;
 }
 
+.calls__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
 .calls .button,
 .team-page .button,
 .compare .button,

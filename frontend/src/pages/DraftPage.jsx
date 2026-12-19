@@ -270,6 +270,7 @@ function DraftPage({ leagueId, token, onUnauthorized }) {
             draft={draft}
             offset={room.offset}
             leagueId={leagueId}
+            league={summary}
             canManage={Boolean(summary?.canManage)}
             request={summary?.myRequest}
           />

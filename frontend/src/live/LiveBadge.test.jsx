@@ -60,7 +60,7 @@ test('LiveBadge shows the label, with the reason as a tooltip', () => {
     </LiveQuotesContext>,
   );
 
-  const badge = screen.getByText('LIVE');
+  const badge = screen.getByText('LIVE').closest('.live-badge');
   expect(badge).toHaveClass('live-badge', 'live-badge--live');
   expect(badge).toHaveAttribute('title', 'Prices update every second.');
   expect(badge.querySelector('.live-badge__dot')).toHaveAttribute('aria-hidden', 'true');
@@ -71,5 +71,5 @@ test('LiveBadge works without a provider, from the clock', () => {
 
   render(<LiveBadge />);
 
-  expect(screen.getByText('CLOSED')).toHaveClass('live-badge--closed');
+  expect(screen.getByText('CLOSED').closest('.live-badge')).toHaveClass('live-badge--closed');
 });

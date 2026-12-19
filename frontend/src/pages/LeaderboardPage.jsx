@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link } from 'react-router';
 import StandingsTable from '../components/StandingsTable.jsx';
 import SeasonRace from '../components/home/SeasonRace.jsx';
+import PowerRankingsCard from '../components/insights/PowerRankingsCard.jsx';
 import EmptyState from '../components/ui/EmptyState.jsx';
 import ErrorState from '../components/ui/ErrorState.jsx';
 import { PageSkeleton } from '../components/ui/Skeleton.jsx';
@@ -103,6 +104,8 @@ function LeaderboardPage({ leagueId, token, onUnauthorized }) {
           team’s best month. Ties go to the better best month, then to the team that joined first.
         </p>
       </section>
+
+      <PowerRankingsCard leagueId={leagueId} token={token} />
 
       <SeasonRace standings={standings} monthLabels={summary.monthLabels} myTeamId={myTeamId} />
     </div>

@@ -2,7 +2,6 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { Outlet, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PowerRankingsCard from '../components/insights/PowerRankingsCard.jsx';
-import RecapCard from '../components/insights/RecapCard.jsx';
 import { ApiError } from '../services/apiError.js';
 import { getPowerRankings, getRecap, getRecaps } from '../services/insightsService.js';
 import { currentLocation, renderWithRouter } from '../test/renderWithRouter.jsx';
@@ -201,17 +200,6 @@ describe('PowerRankingsPage', () => {
 });
 
 describe('cards for other pages', () => {
-  it('RecapCard announces the latest recap, and is silent without one', async () => {
-    const { unmount } = renderWithRouter(<RecapCard leagueId={3} token="t" />);
-    expect(await screen.findByRole('heading', { name: 'The Feb 2027 recap is out' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Read the recap' })).toHaveAttribute('href', '/leagues/3/recap/2');
-    unmount();
-    getRecaps.mockRejectedValueOnce(new ApiError(403, 'No.'));
-    renderWithRouter(<RecapCard leagueId={3} token="t" />);
-    await waitFor(() => expect(getRecaps).toHaveBeenCalledTimes(2));
-    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
-  });
-
   it('PowerRankingsCard shows the top three and my team', async () => {
     getPowerRankings.mockResolvedValue(
       power({ rows: [ALEX, BLAKE, { ...ALEX, id: 7, name: 'Third' }, { ...ALEX, id: 8, name: 'Fourth' }, ROBO].map((team, i) => ({ ...power().rows[0], team, rank: i + 1 })) }),

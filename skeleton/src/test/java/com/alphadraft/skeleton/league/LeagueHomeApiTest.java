@@ -245,6 +245,11 @@ class LeagueHomeApiTest extends MovesTestBase {
 
     @Test
     void theBellCoversOnlyTheCallersLeagues() throws Exception {
+        // The newest event of all, since other tests leave Alice in leagues with later news.
+        java.time.Instant now = clock.instant();
+        clock.advance(Duration.ofDays(3650));
+        league.log(id, "CALLS", "alice confirmed Jan 2027 calls");
+        clock.set(now.toString());
         String mine = send(ALICE, get("/leagues/activity")).getContentAsString();
         assertTrue(((List<Integer>) JsonPath.read(mine, "$[*].leagueId")).contains(id));
         assertTrue(((List<?>) JsonPath.read(mine, "$[?(@.mine == true && @.teamId != null)]")).size() > 0);
